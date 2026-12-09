@@ -50,6 +50,21 @@ it.effect.each([[1, 2], [3, 4]])(
       assert.isTrue(ctx.signal instanceof AbortSignal)
     })
 )
+it.each([[1, 2, 3], [2, 3, 5]])(
+  "each spreads an array case into the arguments: add(%i, %i) -> %i",
+  (a, b, sum) => {
+    assert.strictEqual(a + b, sum)
+  }
+)
+const readonlyCases = [[1, "one"], [2, "two"]] as const
+it.each(readonlyCases)("each spreads a readonly tuple case into typed arguments: %i is %s", (n, name) => {
+  assert.strictEqual(n.toFixed(0).length, 1)
+  assert.strictEqual(name.length, 3)
+})
+it.each(["a", "b"])("each passes a non-array case whole, then the context: %s", (value, ctx) => {
+  assert.include(["a", "b"], value)
+  assert.isTrue(ctx.signal instanceof AbortSignal)
+})
 
 // skip
 

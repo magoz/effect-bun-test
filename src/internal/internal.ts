@@ -187,16 +187,17 @@ const baseCollector = ((
 const skipCollector = Object.assign(
   registerWith(bunTest.skip) as BunTest.API,
   {
-    each: <T>(cases: ReadonlyArray<T>) =>
+    each: (<T>(cases: ReadonlyArray<T>) =>
     (
       name: string,
-      fn: (value: T, ctx: BunTest.TestContext) => unknown | Promise<unknown>,
+      fn: (...args: ReadonlyArray<unknown>) => unknown | Promise<unknown>,
       options?: number | BunTest.TestOptions
     ) => {
       cases.forEach((value, index) => {
-        bunTest.skip(formatEachName(name, value, index), withContext((ctx) => fn(value, ctx)), toBunOptions(options))
+        const args = Array.isArray(value) ? value : [value]
+        bunTest.skip(formatEachName(name, value, index), withContext((ctx) => fn(...args, ctx)), toBunOptions(options))
       })
-    }
+    }) as BunTest.TestEach
   }
 )
 
@@ -210,18 +211,20 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
   skipIf: (condition: unknown) => registerWith(bunTest.skipIf(condition)) as BunTest.API,
   runIf: (condition: unknown) => registerWith(bunTest.if(condition)) as BunTest.API,
   fails: registerWith(bunTest.failing) as BunTest.API,
-  each: <T>(cases: ReadonlyArray<T>) =>
+  // Bun spreads an array case into the callback's arguments, as Vitest does:
+  // all of them go to the test, followed by the context.
+  each: (<T>(cases: ReadonlyArray<T>) =>
   (
     name: string,
-    fn: (value: T, ctx: BunTest.TestContext) => unknown | Promise<unknown>,
+    fn: (...args: ReadonlyArray<unknown>) => unknown | Promise<unknown>,
     options?: number | BunTest.TestOptions
   ) => {
     bunTest.each(cases as Array<T>)(
       name,
-      (value) => withContext((ctx) => fn(value, ctx))(),
+      (...args: ReadonlyArray<unknown>) => withContext((ctx) => fn(...args, ctx))(),
       toBunOptions(options)
     )
-  },
+  }) as BunTest.TestEach,
   describe
 })
 
