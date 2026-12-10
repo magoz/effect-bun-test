@@ -188,4 +188,19 @@ it("a hook whose Effect fails or times out fails its suite, and its scope closes
   // last suite's test checks that every scope closed.
   assert.match(output, /^ 1 pass$/m)
   assert.match(output, /^ 4 fail$/m)
+  // A hook its timeout ended is interrupted later; that is not another error.
+  assert.notInclude(output, "Unhandled error")
+}, 20_000)
+
+it("a defect a timed-out hook raises when interrupted is still reported", () => {
+  const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/fixtures/hook-interrupt-defect.ts`], {
+    stdout: "pipe",
+    stderr: "pipe"
+  })
+  const output = run.stderr.toString()
+  assert.strictEqual(run.exitCode, 1)
+  // Logged when the hook's fiber ends, and reported by Bun as an error: the
+  // hook had already failed by its timeout when the defect came.
+  assert.include(output, "the interrupted hook died")
+  assert.include(output, "Unhandled error between tests")
 }, 20_000)

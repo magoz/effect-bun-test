@@ -354,9 +354,21 @@ const startHook = (fn: () => unknown): StartedHook => {
     Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
   )
   const fiber = Effect.runFork(effect)
+  // A release interrupts a hook Bun stopped awaiting (its timeout ended it):
+  // that interruption alone is not another failure, and Bun would report it as
+  // one. A defect raised while it was interrupted still is.
+  let released = false
   return {
-    done: runPromise(Fiber.join(fiber)),
-    release: () => runPromise(Effect.andThen(Fiber.interrupt(fiber), Scope.close(scope, Exit.void)))
+    done: runPromise(
+      Effect.catchCause(
+        Fiber.join(fiber),
+        (cause) => released && Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.failCause(cause)
+      )
+    ),
+    release: () => {
+      released = true
+      return runPromise(Effect.andThen(Fiber.interrupt(fiber), Scope.close(scope, Exit.void)))
+    }
   }
 }
 
