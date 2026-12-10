@@ -43,10 +43,11 @@ What differs from upstream:
 - here only so far: `beforeAll` and `beforeEach` run a hook that returns an
   Effect, in a scope closed after the suite or the test, and run a cleanup
   function a hook returns (differences from `@effect/vitest` below)
-- here only so far, as `@effect/vitest` 4.2: a test that its own timeout
-  interrupted fails with "Test timed out after N ms" (not "All fibers
-  interrupted without error"), its failures and its finalizers' defects are
-  still logged, `it.prop` refuses a callback that returns an Effect (use
+- here only so far: a test that its own timeout interrupted fails with "Test
+  timed out after Nms" (not "All fibers interrupted without error"), standing
+  in for Vitest's own timeout error since the wrapper owns the timeout; and, as
+  in `@effect/vitest` 4.2, its failures and its finalizers' defects are still
+  logged, `it.prop` refuses a callback that returns an Effect (use
   `it.effect.prop`), and `it.for` passes each case whole with the test context
 - here only so far: it targets Effect 4.2 (upstream targets 4.0)
 - it is not published to npm: pin a commit as a git dependency (below)
@@ -136,9 +137,10 @@ Bun's own test timeout fails the test but cannot stop the Effect running
 behind it. A timeout given to the test is owned
 by the wrapper instead: when it fires, the test context's `AbortSignal` aborts,
 the fiber is interrupted, and its finalizers run — Bun keeps a slightly larger
-timeout as a backstop. The test then fails with "Test timed out after N ms"
-(ahead of any defect its finalizers raised); only a fiber that takes more than
-a second more to stop shows Bun's own timeout message.
+timeout as a backstop. The test then fails with "Test timed out after Nms"
+(ahead of any defect its finalizers raised), in place of the timeout error
+Vitest raises itself; only a fiber that takes more than a second more to stop
+shows Bun's own timeout message.
 
 A test without its own timeout runs under Bun's (the default, `bunfig.toml`'s
 or `--timeout`). When that ends the test, the wrapper aborts its signal once

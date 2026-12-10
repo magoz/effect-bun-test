@@ -1,7 +1,9 @@
 import { assert, beforeAll, it } from "../src/index.ts"
 
-// How failures are reported, as `@effect/vitest` 4.2 reports them; the
-// failing tests run in a `bun test` of their own (test/fixtures/parity.ts).
+// How failures are reported: as `@effect/vitest` 4.2 reports them, except a
+// timed-out test's failure, which the wrapper reports as its timeout
+// (`runPromise`). The failing tests run in a `bun test` of their own
+// (test/fixtures/parity.ts).
 let stdout = ""
 let stderr = ""
 
