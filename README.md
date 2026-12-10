@@ -164,10 +164,12 @@ it.effect("cleans up on timeout", () =>
 - **Layer lifetime** — an anonymous `layer(…)(it => …)` builds its layer
   before the enclosing suite's tests and releases it at the suite's end;
   `@effect/vitest` 4.2 builds it when a test of the block first runs and
-  releases it after the block's last test (through Vitest's `aroundEach`,
-  which Bun 1.4.5 lacks). Nested `it.layer` blocks reuse the enclosing
-  layer through the memo map, not through 4.2's `Layer.fromBuildMemo`. Results
-  are the same; resources live longer.
+  usually releases it after the block's last test (through Vitest's
+  `aroundEach`, which Bun 1.4.5 lacks). Nested `it.layer` blocks reuse the
+  enclosing layer through the memo map, not through 4.2's
+  `Layer.fromBuildMemo`, so with `excludeTestServices` an unmemoized layer
+  (`Layer.fresh`) is rebuilt in nested blocks. Otherwise results are the same;
+  resources live longer.
 - **`it.for`** has no `skip`, `only` or `concurrent` variants yet.
 - **Hook scopes** — a `beforeAll` hook's scope closes at the hook's place among
   the suite's `afterAll` hooks, which Bun runs in the order they were
