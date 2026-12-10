@@ -31,10 +31,24 @@ import * as nodeAssert from "node:assert"
 export const afterAll = bt.afterAll
 /** @since 4.0.0 */
 export const afterEach = bt.afterEach
-/** @since 4.0.0 */
-export const beforeAll = bt.beforeAll
-/** @since 4.0.0 */
-export const beforeEach = bt.beforeEach
+/**
+ * Bun's `beforeAll`, which also runs a hook that returns an Effect, as
+ * `@effect/vitest`'s does: in a scope of its own, closed after the suite. A
+ * cleanup function the hook returns, or its Effect succeeds with, runs then
+ * too, as in Vitest.
+ *
+ * @since 4.0.0
+ */
+export const beforeAll: (fn: () => unknown, timeout?: number) => void = internal.effectBeforeAll
+/**
+ * Bun's `beforeEach`, which also runs a hook that returns an Effect, as
+ * `@effect/vitest`'s does: in a scope of its own, closed after the test. A
+ * cleanup function the hook returns, or its Effect succeeds with, runs then
+ * too, as in Vitest.
+ *
+ * @since 4.0.0
+ */
+export const beforeEach: (fn: () => unknown, timeout?: number) => void = internal.effectBeforeEach
 /** @since 4.0.0 */
 export const describe = bt.describe
 /** @since 4.0.0 */

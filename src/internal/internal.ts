@@ -2,11 +2,12 @@
  * @since 4.0.0
  */
 
-import { afterAll, beforeAll, describe, onTestFinished, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, onTestFinished, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import { constVoid, flow, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import { isObject } from "effect/Predicate"
@@ -308,6 +309,74 @@ const settleOnFinish = <A>(ctx: BunTest.TestContext, promise: Promise<A>): Promi
 const runTest = (ctx?: BunTest.TestContext) => <E, A>(effect: Effect.Effect<A, E>) => {
   const promise = runPromise(effect, ctx)
   return ctx === undefined ? promise : settleOnFinish(ctx, promise)
+}
+
+// ----------------------------------------------------------------------------
+// Hooks
+// ----------------------------------------------------------------------------
+
+/** A hook's run, which Bun awaits, and the release of what it left behind. */
+interface StartedHook {
+  readonly done: Promise<void>
+  readonly release: () => Promise<void>
+}
+
+const isCleanup = (value: unknown): value is () => unknown => typeof value === "function"
+
+/**
+ * Runs a hook as `@effect/vitest`'s `runHook` does. A hook returning an Effect
+ * runs it in a scope of its own, and everything it leaves behind lives there:
+ * the resources it acquired and, ahead of them, a cleanup function it succeeded
+ * with. A plain hook's returned cleanup function (Vitest runs it; Bun ignores
+ * it) goes in the scope too. Releasing interrupts the hook's fiber if it still
+ * runs (its timeout ended it), then closes the scope.
+ */
+const startHook = (fn: () => unknown): StartedHook => {
+  const scope = Scope.makeUnsafe()
+  const keepCleanup = (value: unknown): Effect.Effect<void> =>
+    isCleanup(value) ? Scope.addFinalizer(scope, Effect.promise(async () => void await value())) : Effect.void
+  const close = () => runPromise(Scope.close(scope, Exit.void))
+  const result = fn()
+  if (!Effect.isEffect(result)) {
+    return {
+      done: Promise.resolve(result).then((value) => Effect.runSync(keepCleanup(value))),
+      release: close
+    }
+  }
+  // A hook's Effect may require only a `Scope`, as in `@effect/vitest`; its
+  // type is unknown here, as Vitest's hook signature returns `unknown`.
+  const effect = Scope.provide(result as Effect.Effect<unknown, unknown, Scope.Scope>, scope).pipe(
+    Effect.flatMap(keepCleanup),
+    Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
+  )
+  const fiber = Effect.runFork(effect)
+  return {
+    done: runPromise(Fiber.join(fiber)),
+    release: () => runPromise(Effect.andThen(Fiber.interrupt(fiber), Scope.close(scope, Exit.void)))
+  }
+}
+
+/** @internal */
+export const effectBeforeAll = (fn: () => unknown, timeout?: number): void => {
+  let started: StartedHook | undefined
+  beforeAll(() => {
+    started = startHook(fn)
+    return started.done
+  }, timeout)
+  afterAll(() => started?.release(), timeout)
+}
+
+/** @internal */
+export const effectBeforeEach = (fn: () => unknown, timeout?: number): void => {
+  // Released in the order they started: a test's `afterEach` follows its own
+  // `beforeEach`.
+  const started: Array<StartedHook> = []
+  beforeEach(() => {
+    const hook = startHook(fn)
+    started.push(hook)
+    return hook.done
+  }, timeout)
+  afterEach(() => started.shift()?.release(), timeout)
 }
 
 /** @internal */

@@ -40,6 +40,9 @@ What differs from upstream:
   here only so far, `assert.ok` checks truthiness as chai's does
 - here only so far: a test that Bun's own timeout ends has its Effect
   interrupted and its finalizers run before the next test
+- here only so far: `beforeAll` and `beforeEach` run a hook that returns an
+  Effect, in a scope closed after the suite or the test, and run a cleanup
+  function a hook returns, as `@effect/vitest` and Vitest do
 - it is not published to npm: pin a commit as a git dependency (below)
 
 ## Installation
@@ -107,6 +110,9 @@ bun test
   `effect/Arbitrary`, accepting `Schema` or `Arbitrary` inputs; pass
   `{ arbitrary: { runs, seed, … } }` as the options to tune the check
 - `flakyTest` — retry an Effect test for up to a timeout
+- `beforeAll` / `beforeEach` — also run a hook that returns an Effect, in a
+  scope closed after the suite or the test; a returned cleanup function runs
+  then too
 - `@magoz/effect-bun-test/utils` — the `@effect/vitest/utils` assertion
   helpers (`assertSome`, `assertSuccess`, `assertExitFailure`, …)
 - `assert` — a chai-flavoured assertion covering what Effect suites use from
@@ -126,7 +132,8 @@ timeout as a backstop.
 
 A test without its own timeout runs under Bun's (the default, `bunfig.toml`'s
 or `--timeout`). When that ends the test, the wrapper aborts its signal once Bun
-has finished it, and the next test waits for the finalizers. Bun allows no such
+has finished it (after the test's `afterEach` hooks: Bun gives no signal when
+the timeout fires), and the next test waits for the finalizers. Bun allows no such
 hook in a concurrent test: there, give the test its own timeout.
 
 ```ts
