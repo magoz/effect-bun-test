@@ -265,11 +265,12 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
 // ----------------------------------------------------------------------------
 
 /**
- * Runs a test's Effect as `@effect/vitest` 4.2 does: only the test itself is
+ * Runs a test's Effect. As in `@effect/vitest` 4.2, only the test itself is
  * interruptible, so once the signal aborts, its failures and the defects its
- * finalizers raise are still logged. A test its signal's abort interrupted
- * (its timeout) fails with the abort's reason, ahead of any defect raised
- * meanwhile, not with the interruption.
+ * finalizers raise are still logged. Under Vitest, Vitest's own timeout error
+ * fails a timed-out test; here the wrapper owns the timeout, so a test its
+ * signal's abort interrupted fails with the abort's reason instead ("Test timed
+ * out after Nms"), ahead of any defect raised meanwhile.
  */
 const runPromise = <E, A>(effect: Effect.Effect<A, E>, ctx?: BunTest.TestContext): Promise<A> =>
   Effect.runPromise(
