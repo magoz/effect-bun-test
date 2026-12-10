@@ -145,6 +145,21 @@ describe("a plain beforeEach returning a cleanup", () => {
   })
 })
 
+describe("a beforeEach in Bun's done-callback form", () => {
+  let runs = 0
+
+  beforeEach((done) => {
+    setTimeout(() => {
+      runs++
+      done()
+    }, 1)
+  })
+
+  it("is left to Bun", () => {
+    assert.strictEqual(runs, 1)
+  })
+})
+
 describe("a beforeAll in Bun's done-callback form", () => {
   let ready = false
 
@@ -172,5 +187,5 @@ it("a hook whose Effect fails or times out fails its suite, and its scope closes
   // Bun lists only failures when it runs under an agent, so count them; the
   // last suite's test checks that every scope closed.
   assert.match(output, /^ 1 pass$/m)
-  assert.match(output, /^ 3 fail$/m)
+  assert.match(output, /^ 4 fail$/m)
 }, 20_000)

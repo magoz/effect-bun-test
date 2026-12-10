@@ -368,11 +368,11 @@ type HookOptions = number | { readonly timeout?: number }
 
 // Bun hands a callback to a hook that declares a parameter; such a hook is
 // Bun's own form, left to Bun.
-const takesDone = (fn: Hook): fn is (done: (error?: unknown) => void) => void => fn.length > 0
+const isNullary = (fn: Hook): fn is () => unknown => fn.length === 0
 
 /** @internal */
 export const effectBeforeAll = (fn: Hook, options?: HookOptions): void => {
-  if (takesDone(fn)) return beforeAll(fn, options)
+  if (!isNullary(fn)) return beforeAll(fn, options)
   let started: StartedHook | undefined
   beforeAll(() => {
     started = startHook(fn)
@@ -386,7 +386,7 @@ export const effectBeforeAll = (fn: Hook, options?: HookOptions): void => {
 
 /** @internal */
 export const effectBeforeEach = (fn: Hook, options?: HookOptions): void => {
-  if (takesDone(fn)) return beforeEach(fn, options)
+  if (!isNullary(fn)) return beforeEach(fn, options)
   // Bun refuses `onTestFinished` in a concurrent test, and nothing else ties a
   // hook to its test there: those scopes close after the suite.
   const unpaired: Array<StartedHook> = []

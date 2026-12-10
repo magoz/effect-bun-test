@@ -154,7 +154,9 @@ it.effect("cleans up on timeout", () =>
 - **Hook scopes** — a `beforeAll` hook's scope closes at the hook's place among
   the suite's `afterAll` hooks, which Bun runs in the order they were
   registered; `@effect/vitest` closes it after them all. In a concurrent test,
-  a `beforeEach` hook's scope closes after the suite, not after the test.
+  a `beforeEach` hook's scope closes after the suite, not after the test. A
+  hook's Effect that outlives the hook's timeout is interrupted when its scope
+  closes, not when the timeout fires.
 - **`TestContext`** — Bun doesn't pass a context object to test functions, so
   the wrapper synthesises one (`signal`, `onTestFinished`, `onTestFailed`).
 
