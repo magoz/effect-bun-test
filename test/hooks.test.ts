@@ -188,4 +188,6 @@ it("a hook whose Effect fails or times out fails its suite, and its scope closes
   // last suite's test checks that every scope closed.
   assert.match(output, /^ 1 pass$/m)
   assert.match(output, /^ 4 fail$/m)
+  // A hook its timeout ended is interrupted later; that is not another error.
+  assert.notInclude(output, "Unhandled error")
 }, 20_000)

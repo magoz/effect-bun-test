@@ -39,7 +39,8 @@ export const afterEach = bt.afterEach
  *
  * The scope closes at the hook's place among the suite's `afterAll` hooks,
  * which Bun runs in the order they were registered; Vitest closes it after
- * them all.
+ * them all. An Effect that outlives the hook's timeout is interrupted when
+ * the scope closes, not when the timeout fires.
  *
  * @since 4.0.0
  */
@@ -55,7 +56,8 @@ export const beforeAll: (
  * Vitest.
  *
  * In a concurrent test, where Bun allows no `onTestFinished`, the scope closes
- * after the suite instead.
+ * after the suite instead. An Effect that outlives the hook's timeout is
+ * interrupted when the scope closes, not when the timeout fires.
  *
  * @since 4.0.0
  */
