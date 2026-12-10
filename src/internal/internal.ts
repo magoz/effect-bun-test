@@ -237,16 +237,20 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
   }) as BunTest.TestEach,
   // Vitest's `test.for`: each case passed whole, then the test context; its
   // title formatted from the case's items, as Vitest's is.
-  for: <T>(cases: ReadonlyArray<T>) =>
+  for: (<T>(cases: ReadonlyArray<T>) =>
   (
     name: string,
-    fn: (value: T, ctx: BunTest.TestContext) => unknown | Promise<unknown>,
-    options?: number | BunTest.TestOptions
+    second: BunTest.TestOptions | ((value: T, ctx: BunTest.TestContext) => unknown),
+    third?: ((value: T, ctx: BunTest.TestContext) => unknown) | number | BunTest.TestOptions
   ) => {
+    const [options, fn] = typeof second === "function"
+      ? [typeof third === "function" ? undefined : third, second]
+      : [second, typeof third === "function" ? third : undefined]
+    if (fn === undefined) throw new TypeError("it.for needs a test function")
     cases.forEach((value, index) => {
       bunTest(formatEachName(name, value, index), withContext((ctx) => fn(value, ctx)), toBunOptions(options))
     })
-  },
+  }) as BunTest.TestFor,
   describe
 })
 
@@ -257,8 +261,9 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
 /**
  * Runs a test's Effect as `@effect/vitest` 4.2 does: only the test itself is
  * interruptible, so once the signal aborts, its failures and the defects its
- * finalizers raise are still logged. A test the wrapper's timeout interrupted
- * fails with that timeout (the signal's reason), not with the interruption.
+ * finalizers raise are still logged. A test its signal's abort interrupted
+ * (its timeout) fails with the abort's reason, ahead of any defect raised
+ * meanwhile, not with the interruption.
  */
 const runPromise = <E, A>(effect: Effect.Effect<A, E>, ctx?: BunTest.TestContext): Promise<A> =>
   Effect.runPromise(
@@ -266,8 +271,13 @@ const runPromise = <E, A>(effect: Effect.Effect<A, E>, ctx?: BunTest.TestContext
       Effect.gen(function*() {
         const exit = yield* Effect.exit(restore(effect))
         if (Exit.isSuccess(exit)) return exit.value
-        const timedOut = ctx !== undefined && ctx.signal.aborted && Cause.hasInterruptsOnly(exit.cause)
-        const cause: Cause.Cause<E> = timedOut ? Cause.die(ctx.signal.reason) : exit.cause
+        const aborted = ctx !== undefined && ctx.signal.aborted && Cause.hasInterrupts(exit.cause)
+        const cause: Cause.Cause<E> = aborted
+          ? Cause.fromReasons([
+            Cause.makeDieReason(ctx.signal.reason),
+            ...exit.cause.reasons.filter((reason) => !Cause.isInterruptReason(reason))
+          ])
+          : exit.cause
         const errors = Cause.prettyErrors(cause)
         for (let i = 0; i < errors.length; i++) {
           yield* Effect.logError(errors[i])

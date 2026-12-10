@@ -202,6 +202,8 @@ it("a defect a timed-out hook raises when interrupted is still reported", () => 
   assert.strictEqual(run.exitCode, 1)
   // Logged as an error when the hook's fiber ends (the hook had already failed
   // by its timeout). Bun 1.4.5 also reports the late rejection as an
-  // "Unhandled error between tests"; the 1.4.6 canary does not.
+  // "Unhandled error between tests", which a hook dropping every rejection
+  // after its release would lose; the 1.4.6 canary reports none.
   assert.match(output, /ERROR \(#\d+\)[\s\S]*the interrupted hook died/)
+  if (Bun.version === "1.4.5") assert.include(output, "Unhandled error between tests")
 }, 20_000)

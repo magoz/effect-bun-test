@@ -14,6 +14,7 @@ it.live(
   50
 )
 
+// @ts-expect-error: a property returns a boolean or nothing; the check at runtime is what is tested
 it.prop("a property returning an Effect", [Schema.Int], () => Effect.succeed(true), {
   arbitrary: { runs: 1, seed: "prop-effect" }
 })

@@ -135,7 +135,9 @@ Bun's own test timeout fails the test but cannot stop the Effect running
 behind it. A timeout given to the test is owned
 by the wrapper instead: when it fires, the test context's `AbortSignal` aborts,
 the fiber is interrupted, and its finalizers run — Bun keeps a slightly larger
-timeout as a backstop.
+timeout as a backstop. The test then fails with "Test timed out after N ms"
+(ahead of any defect its finalizers raised); only a fiber that takes more than
+a second more to stop shows Bun's own timeout message.
 
 A test without its own timeout runs under Bun's (the default, `bunfig.toml`'s
 or `--timeout`). When that ends the test, the wrapper aborts its signal once
@@ -158,6 +160,7 @@ it.effect("cleans up on timeout", () =>
 - **Concurrent tests** — Bun allows no `onTestFinished` in a concurrent test,
   so a concurrent test that Bun's own timeout ends leaves its Effect running;
   give such tests their own timeout.
+- **`it.for`** has no `skip`, `only` or `concurrent` variants yet.
 - **Hook scopes** — a `beforeAll` hook's scope closes at the hook's place among
   the suite's `afterAll` hooks, which Bun runs in the order they were
   registered; `@effect/vitest` closes it after them all. In a concurrent test,

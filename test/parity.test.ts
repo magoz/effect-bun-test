@@ -1,31 +1,52 @@
-import { assert, it } from "../src/index.ts"
+import { assert, beforeAll, it } from "../src/index.ts"
 
 // How failures are reported, as `@effect/vitest` 4.2 reports them; the
 // failing tests run in a `bun test` of their own (test/fixtures/parity.ts).
-const output = (() => {
+let stdout = ""
+let stderr = ""
+
+beforeAll(() => {
   const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/fixtures/parity.ts`], {
     stdout: "pipe",
-    stderr: "pipe"
+    stderr: "pipe",
+    timeout: 20_000
   })
   // Bun reports on stderr; Effect's logger writes to the console's stdout.
-  return run.stdout.toString() + run.stderr.toString()
-})()
+  stdout = run.stdout.toString()
+  stderr = run.stderr.toString()
+}, 25_000)
+
+/** What Bun reported for the failed test `name`: its lines before `(fail) name`. */
+const failureOf = (name: string): string => {
+  const lines = stderr.split("\n")
+  const end = lines.findIndex((line) => line.startsWith(`(fail) ${name} [`))
+  assert.isAbove(end, -1, `no failure reported for ${name}`)
+  let start = end
+  while (start > 0 && !(lines[start - 1] ?? "").startsWith("(fail) ")) start--
+  return lines.slice(start, end).join("\n")
+}
 
 it("a test over its own timeout fails with that timeout, not an interruption", () => {
-  assert.include(output, "(fail) a test over its own timeout")
-  assert.include(output, "Test timed out after 50ms")
-  assert.notInclude(output, "All fibers interrupted without error")
+  const failure = failureOf("a test over its own timeout")
+  assert.include(failure, "Test timed out after 50ms")
+  assert.notInclude(failure, "All fibers interrupted without error")
+})
+
+it("a test whose finalizer dies after its timeout fails with the timeout first", () => {
+  assert.include(failureOf("a test over its own timeout whose finalizer dies"), "Test timed out after 50ms")
 })
 
 it("a test's failure is logged even when its timeout interrupted it", () => {
-  // One error log per failing test, the two interrupted by their timeout
-  // included: the timeout, the defect a finalizer raised meanwhile, and the
-  // property's failure.
-  assert.strictEqual(output.match(/\bERROR \(#\d+\)/g)?.length, 3)
-  assert.include(output, "the finalizer died")
+  // One error logged per failure: each test's timeout, the property's
+  // failure, and the defect a finalizer raised while its test was interrupted.
+  const output = stdout + stderr
+  assert.strictEqual(output.match(/\bERROR \(#\d+\)/g)?.length, 4)
+  assert.match(output, /ERROR \(#\d+\)[\s\S]*the finalizer died/)
 })
 
 it("it.prop refuses a callback that returns an Effect", () => {
-  assert.include(output, "(fail) a property returning an Effect")
-  assert.include(output, "it.prop callbacks must return boolean or void. Use it.effect.prop for Effect callbacks.")
+  assert.include(
+    failureOf("a property returning an Effect"),
+    "it.prop callbacks must return boolean or void. Use it.effect.prop for Effect callbacks."
+  )
 })

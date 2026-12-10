@@ -156,6 +156,11 @@ describe("layer", () => {
         expect(foo).toEqual("foo")
       }))
 
+    it.for(["x"])("has Vitest's for: %s", (value, ctx) => {
+      assert.strictEqual(value, "x")
+      assert.isTrue(ctx.signal instanceof AbortSignal)
+    })
+
     it.layer(Bar.layer)("nested", (it) => {
       it.effect("adds context", () =>
         Effect.gen(function*() {
@@ -437,4 +442,7 @@ it.for([[1, 2]])("for passes an array case whole too: %s", (pair) => {
 })
 it("for ran each case", () => {
   assert.deepStrictEqual(forCases, ["a", "b"])
+})
+it.for([1])("for takes its options second too: %s", { timeout: 1_000 }, (value) => {
+  assert.strictEqual(value, 1)
 })
