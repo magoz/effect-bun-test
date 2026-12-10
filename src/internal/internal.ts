@@ -36,7 +36,7 @@ interface BunTestApi extends BunRegistrar {
   if: (condition: unknown) => BunRegistrar
   skipIf: (condition: unknown) => BunRegistrar
   todoIf: (condition: unknown) => BunRegistrar
-  each: <T>(cases: ReadonlyArray<T>) => (
+  each: (cases: ReadonlyArray<ReadonlyArray<unknown>>) => (
     name: string,
     fn: (...args: ReadonlyArray<unknown>) => void | Promise<void>,
     options?: number | { timeout?: number; retry?: number }
@@ -184,15 +184,15 @@ const baseCollector = ((
   registrar(name, withContext(fn), toBunOptions(opts))
 }) as BunTest.API
 
-/**
- * Vitest's `test.each` arguments: when every case is an array, each case is
- * spread into the test's arguments; otherwise each is passed whole. Either way
- * the test gets no context (`it.for` passes one). Returned as argument lists,
- * which `bun:test`'s `each` spreads.
- */
 // A test function's result as `bun:test` takes it: awaited, its value dropped.
 const settle = (result: unknown): Promise<void> => Promise.resolve(result).then(() => undefined)
 
+/**
+ * Vitest's `test.each` arguments: when every case is an array, each case is
+ * spread into the test's arguments; otherwise each is passed whole. Either way
+ * the test gets no context (Vitest's `it.for` passes one). Returned as argument
+ * lists, which `bun:test`'s `each` spreads.
+ */
 const eachArguments = <T>(cases: ReadonlyArray<T>): Array<ReadonlyArray<unknown>> => {
   const arrayOnly = cases.every((value) => Array.isArray(value))
   return cases.map((value): ReadonlyArray<unknown> => arrayOnly && Array.isArray(value) ? value : [value])

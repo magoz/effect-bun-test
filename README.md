@@ -25,17 +25,18 @@ What differs from upstream:
 
 - `assert` is callable, `assert(value, message)`, as chai's is
   ([upstream #5](https://github.com/voila-voila-dev/effect-bun-test/pull/5))
-- plain `it.each` passes its cases as Vitest's `test.each` does: each case
-  spread into the test's arguments when every case is an array, else each
-  passed whole, and no test context
-  ([upstream #6](https://github.com/voila-voila-dev/effect-bun-test/pull/6))
+- plain `it.each` spreads array cases into the test's arguments
+  ([upstream #6](https://github.com/voila-voila-dev/effect-bun-test/pull/6)),
+  and, here only so far, exactly as Vitest's `test.each` does: spread only
+  when every case is an array, else each case passed whole, and no test
+  context
 - `layer(…, { buildPerTest: true })` builds the layer once per test, as
   `@effect/vitest` 4.0.7+ does
   ([upstream #7](https://github.com/voila-voila-dev/effect-bun-test/pull/7))
 - `assert` has the chai methods Effect suites commonly use (`isNull`,
-  `lengthOf`, `deepInclude`, `sameMembers`, …), and `assert.ok` checks
-  truthiness as chai's does
-  ([upstream #8](https://github.com/voila-voila-dev/effect-bun-test/pull/8))
+  `lengthOf`, `deepInclude`, `sameMembers`, …)
+  ([upstream #8](https://github.com/voila-voila-dev/effect-bun-test/pull/8));
+  here only so far, `assert.ok` checks truthiness as chai's does
 - it is not published to npm: pin a commit as a git dependency (below)
 
 ## Installation
@@ -50,7 +51,8 @@ bun add -d "github:magoz/effect-bun-test#<commit>" effect
 The package's entry points are TypeScript files that import with `.ts`
 extensions and from `bun:test`, so a project that type-checks them needs
 `"moduleResolution": "bundler"`, `"allowImportingTsExtensions": true` (with
-`noEmit`) and Bun's types (`@types/bun`).
+`noEmit`) and Bun's types (`@types/bun`). The sources are checked under this
+repository's `tsconfig.json`; stricter flags are untested.
 
 ## Usage
 
@@ -141,5 +143,5 @@ Effect line the sources are tested against.
 
 ## License
 
-MIT. See [LICENSE](./LICENSE): voila's copyright, ours, and Effectful's for the
-code ported from `@effect/vitest`.
+MIT. See [LICENSE](./LICENSE): voila's copyright, ours, Effectful's for the
+code ported from `@effect/vitest`, and Vitest's for the `each` typing.
