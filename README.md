@@ -1,4 +1,4 @@
-# @voila.dev/effect-bun-test
+# @magoz/effect-bun-test
 
 [Effect v4](https://effect.website) testing helpers for Bun's native
 [`bun:test`](https://bun.sh/docs/cli/test) runner.
@@ -8,23 +8,56 @@ The API mirrors [`@effect/vitest`](https://www.npmjs.com/package/@effect/vitest)
 suites move between the two runners without rewrites — while keeping Bun's test
 runner speed and zero extra runner dependency.
 
-> **Status**: a community package. Effect officially supports Vitest only, so
-> the upstream proposal
-> ([Effect-TS/effect#5964](https://github.com/Effect-TS/effect/issues/5964),
-> [Effect-TS/effect#7521](https://github.com/Effect-TS/effect/pull/7521)) was
-> closed in favour of maintaining it here. Each release follows the matching
-> `@effect/vitest` release.
+## A maintained fork
+
+This is a maintained fork of
+[voila-voila-dev/effect-bun-test](https://github.com/voila-voila-dev/effect-bun-test)
+(`@voila.dev/effect-bun-test`) by Emilien Bidet, who did the port of
+`@effect/vitest` to `bun:test` this package builds on. Credit for the design
+and most of the code is theirs, the Effect team's for the parts ported from
+`@effect/vitest`, and Vitest's for its `each` typing (see [LICENSE](./LICENSE)).
+
+We keep it so the suites we run on Bun get fixes when they need them. Every fix
+made here is also offered upstream as its own pull request, and this fork
+follows upstream where upstream moves.
+
+What differs from upstream:
+
+- `assert` is callable, `assert(value, message)`, as chai's is
+  ([upstream #5](https://github.com/voila-voila-dev/effect-bun-test/pull/5))
+- plain `it.each` spreads array cases into the test's arguments
+  ([upstream #6](https://github.com/voila-voila-dev/effect-bun-test/pull/6)),
+  and, here only so far, exactly as Vitest's `test.each` does: spread only
+  when every case is an array, else each case passed whole, and no test
+  context
+- `layer(…, { buildPerTest: true })` builds the layer once per test, as
+  `@effect/vitest` 4.0.7+ does
+  ([upstream #7](https://github.com/voila-voila-dev/effect-bun-test/pull/7))
+- `assert` has the chai methods Effect suites commonly use (`isNull`,
+  `lengthOf`, `deepInclude`, `sameMembers`, …)
+  ([upstream #8](https://github.com/voila-voila-dev/effect-bun-test/pull/8));
+  here only so far, `assert.ok` checks truthiness as chai's does
+- it is not published to npm: pin a commit as a git dependency (below)
 
 ## Installation
 
+Pin a commit of this repository (Bun runs the TypeScript sources directly, so
+there is no build step):
+
 ```sh
-bun add -d @voila.dev/effect-bun-test effect
+bun add -d "github:magoz/effect-bun-test#<commit>" effect
 ```
+
+The package's entry points are TypeScript files that import with `.ts`
+extensions and from `bun:test`, so a project that type-checks them needs
+`"moduleResolution": "bundler"`, `"allowImportingTsExtensions": true` (with
+`noEmit`) and Bun's types (`@types/bun`). The sources are checked under this
+repository's `tsconfig.json`; stricter flags are untested.
 
 ## Usage
 
 ```ts
-import { assert, describe, expect, it, layer } from "@voila.dev/effect-bun-test"
+import { assert, describe, expect, it, layer } from "@magoz/effect-bun-test"
 import { Context, Effect, Layer } from "effect"
 
 // Effect tests run under TestClock + TestConsole
@@ -64,16 +97,21 @@ bun test
 - `it.live` — same, against the live services
 - `it.effect.skip / .only / .skipIf / .runIf / .fails / .each / .prop`
 - `layer(myLayer)(...)` — share a memoized `Layer` across tests, with nested
-  `it.layer` and automatic release; `excludeTestServices` supported, and
-  `concurrent` runs a named block's tests concurrently (`describe.concurrent`)
+  `it.layer` and automatic release; `excludeTestServices` supported,
+  `concurrent` runs a named block's tests concurrently (`describe.concurrent`),
+  and `buildPerTest` builds the layer once per test instead of once per block
 - `it.prop` / `it.effect.prop` / `it.live.prop` — property testing via
   `effect/Arbitrary`, accepting `Schema` or `Arbitrary` inputs; pass
   `{ arbitrary: { runs, seed, … } }` as the options to tune the check
 - `flakyTest` — retry an Effect test for up to a timeout
-- `@voila.dev/effect-bun-test/utils` — the `@effect/vitest/utils` assertion
+- `@magoz/effect-bun-test/utils` — the `@effect/vitest/utils` assertion
   helpers (`assertSome`, `assertSuccess`, `assertExitFailure`, …)
-- `assert` — a chai-flavoured assertion object covering what Effect suites use
-  from Vitest's re-exported `assert`
+- `assert` — a chai-flavoured assertion covering what Effect suites use from
+  Vitest's re-exported `assert`: callable as `assert(value, message)` like chai's,
+  plus chai's `isNull`, `lengthOf`, `deepInclude`, `sameMembers`, `isAbove`, …
+  with chai's failure messages. Unlike chai, its deep comparisons check
+  prototypes: a class instance and a plain object with the same fields are not
+  deeply equal
 
 ### Timeouts actually interrupt fibers
 
@@ -99,16 +137,11 @@ it.effect("cleans up on timeout", () =>
 
 ## Versioning
 
-`<effect major>.<effect minor>.<build>`: `4.0.x` is built and tested against
-`effect@4.0` and peers on `effect@^4.0.3`. The patch number counts builds, not
-Effect patches.
-
-The `0.112.x` line targeted `effect@4.0.0-rc.112`. Moving from it:
-`it.prop` options take `arbitrary` (`Arbitrary.CheckOptions`) instead of
-`fastCheck`, `FastCheck` arbitraries become `effect/Arbitrary` ones (or plain
-`Schema`s), and `it.effect.each` tests receive `(case, ctx)` as in
-`@effect/vitest`.
+There are no releases: consumers pin a commit. `version` in `package.json`
+follows upstream's scheme, `<effect major>.<effect minor>.<patch>`, naming the
+Effect line the sources are tested against.
 
 ## License
 
-MIT
+MIT. See [LICENSE](./LICENSE): voila's copyright, ours, Effectful's for the
+code ported from `@effect/vitest`, and Vitest's for the `each` typing.

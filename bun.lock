@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "@voila.dev/effect-bun-test",
+      "name": "@magoz/effect-bun-test",
       "devDependencies": {
         "@types/bun": "1.4.3",
         "effect": "4.0.3",

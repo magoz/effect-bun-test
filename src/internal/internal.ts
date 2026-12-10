@@ -36,9 +36,9 @@ interface BunTestApi extends BunRegistrar {
   if: (condition: unknown) => BunRegistrar
   skipIf: (condition: unknown) => BunRegistrar
   todoIf: (condition: unknown) => BunRegistrar
-  each: <T>(cases: ReadonlyArray<T>) => (
+  each: (cases: ReadonlyArray<ReadonlyArray<unknown>>) => (
     name: string,
-    fn: (value: T) => void | Promise<void>,
+    fn: (...args: ReadonlyArray<unknown>) => void | Promise<void>,
     options?: number | { timeout?: number; retry?: number }
   ) => void
 }
@@ -184,19 +184,35 @@ const baseCollector = ((
   registrar(name, withContext(fn), toBunOptions(opts))
 }) as BunTest.API
 
+// A test function's result as `bun:test` takes it: awaited, its value dropped.
+const settle = (result: unknown): Promise<void> => Promise.resolve(result).then(() => undefined)
+
+/**
+ * Vitest's `test.each` arguments: when every case is an array, each case is
+ * spread into the test's arguments; otherwise each is passed whole. Either way
+ * the test gets no context (Vitest's `it.for` passes one). Returned as argument
+ * lists, which `bun:test`'s `each` spreads.
+ */
+const eachArguments = <T>(cases: ReadonlyArray<T>): Array<ReadonlyArray<unknown>> => {
+  const arrayOnly = cases.every((value) => Array.isArray(value))
+  return cases.map((value): ReadonlyArray<unknown> => arrayOnly && Array.isArray(value) ? value : [value])
+}
+
+// `TestEach` is overloaded, which an arrow function can't be checked against:
+// the registrars below are typed by their one implementation signature.
 const skipCollector = Object.assign(
   registerWith(bunTest.skip) as BunTest.API,
   {
-    each: <T>(cases: ReadonlyArray<T>) =>
+    each: (<T>(cases: ReadonlyArray<T>) =>
     (
       name: string,
-      fn: (value: T, ctx: BunTest.TestContext) => unknown | Promise<unknown>,
+      fn: (...args: ReadonlyArray<unknown>) => unknown | Promise<unknown>,
       options?: number | BunTest.TestOptions
     ) => {
-      cases.forEach((value, index) => {
-        bunTest.skip(formatEachName(name, value, index), withContext((ctx) => fn(value, ctx)), toBunOptions(options))
+      eachArguments(cases).forEach((args, index) => {
+        bunTest.skip(formatEachName(name, args, index), () => settle(fn(...args)), toBunOptions(options))
       })
-    }
+    }) as BunTest.TestEach
   }
 )
 
@@ -210,18 +226,14 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
   skipIf: (condition: unknown) => registerWith(bunTest.skipIf(condition)) as BunTest.API,
   runIf: (condition: unknown) => registerWith(bunTest.if(condition)) as BunTest.API,
   fails: registerWith(bunTest.failing) as BunTest.API,
-  each: <T>(cases: ReadonlyArray<T>) =>
+  each: (<T>(cases: ReadonlyArray<T>) =>
   (
     name: string,
-    fn: (value: T, ctx: BunTest.TestContext) => unknown | Promise<unknown>,
+    fn: (...args: ReadonlyArray<unknown>) => unknown | Promise<unknown>,
     options?: number | BunTest.TestOptions
   ) => {
-    bunTest.each(cases as Array<T>)(
-      name,
-      (value) => withContext((ctx) => fn(value, ctx))(),
-      toBunOptions(options)
-    )
-  },
+    bunTest.each(eachArguments(cases))(name, (...args) => settle(fn(...args)), toBunOptions(options))
+  }) as BunTest.TestEach,
   describe
 })
 
@@ -268,7 +280,7 @@ const TestEnv = Layer.mergeAll(TestConsole.layer, TestClock.layer())
 export const addEqualityTesters = () => {
   // No-op: `bun:test`'s `expect` does not currently expose
   // `addEqualityTesters`. Use `Equal.equals` directly (or the helpers in
-  // `@voila.dev/effect-bun-test/utils`) to compare values that implement the
+  // `@magoz/effect-bun-test/utils`) to compare values that implement the
   // `Equal` trait.
 }
 
@@ -474,6 +486,7 @@ export const layer = <R, E>(
     readonly memoMap?: Layer.MemoMap
     readonly timeout?: Duration.Input
     readonly excludeTestServices?: boolean
+    readonly buildPerTest?: boolean
   }
 ): {
   (f: (it: BunTest.BunTest.MethodsNonLive<R>) => void): void
@@ -492,6 +505,7 @@ export const layer = <R, E>(
     ? layer_ as Layer.Layer<R, E>
     : Layer.provideMerge(layer_, TestEnv)
   const memoMap = options?.memoMap ?? Effect.runSync(Layer.makeMemoMap)
+  const buildPerTest = options?.buildPerTest ?? false
   const scope = Effect.runSync(Scope.make())
   const contextEffect = Layer.buildWithMemoMap(withTestEnv, memoMap, scope).pipe(
     Effect.orDie,
@@ -507,27 +521,37 @@ export const layer = <R, E>(
     return runPromise(Scope.close(scope, Exit.void)) as Promise<void>
   }
 
+  // A per-test block builds the layer for each test into its own fork of the
+  // memo map, so the test reuses the services of enclosing blocks and releases
+  // the rest when it finishes. A build failure fails that test alone, and the
+  // test's own timeout covers the build.
+  const provide = <A, E2>(effect: Effect.Effect<A, E2, R>): Effect.Effect<A, E2> =>
+    buildPerTest
+      ? Effect.scopedWith((testScope) =>
+        Layer.buildWithMemoMap(withTestEnv, Layer.forkMemoMapUnsafe(memoMap), testScope).pipe(
+          Effect.orDie,
+          Effect.flatMap((context) => Effect.provide(effect, context))
+        )
+      )
+      : Effect.flatMap(contextEffect, (context) => Effect.provide(effect, context))
+
   const makeIt = (it: BunTest.Collector): BunTest.BunTest.MethodsNonLive<R> =>
     extendApi(it, {
-      effect: makeTester<R | Scope.Scope>(
-        (effect) =>
-          Effect.flatMap(contextEffect, (context) =>
-            effect.pipe(
-              Effect.scoped,
-              Effect.provide(context)
-            )),
-        it
-      ),
+      effect: makeTester<R | Scope.Scope>((effect) => provide(Effect.scoped(effect)), it),
       prop,
       flakyTest,
       layer<R2, E2>(nestedLayer: Layer.Layer<R2, E2, R>, options?: {
         readonly concurrent?: boolean
         readonly timeout?: Duration.Input
+        readonly buildPerTest?: boolean
       }) {
         return layer(Layer.provideMerge(nestedLayer, withTestEnv), {
           ...options,
           memoMap: Layer.forkMemoMapUnsafe(memoMap),
-          excludeTestServices
+          excludeTestServices,
+          // The services of a per-test block only exist during a test, so
+          // blocks nested in it are built per test as well.
+          buildPerTest: buildPerTest || options?.buildPerTest === true
         })
       }
     }) as BunTest.BunTest.MethodsNonLive<R>
@@ -537,6 +561,8 @@ export const layer = <R, E>(
     : undefined
 
   const registerHooks = () => {
+    // A per-test block shares nothing to build or release.
+    if (buildPerTest) return
     beforeAll(
       () => runPromise(Effect.asVoid(contextEffect)) as Promise<void>,
       timeoutMs

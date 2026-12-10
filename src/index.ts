@@ -13,10 +13,12 @@ import type * as Layer from "effect/Layer"
 import type * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Arbitrary from "effect/Arbitrary"
+import * as chai from "./internal/chai.ts"
 import * as internal from "./internal/internal.ts"
 import * as utils from "./utils.ts"
 
 import * as bt from "bun:test"
+import * as nodeAssert from "node:assert"
 
 /**
  * Re-exported primitives from Bun's built-in test runner.
@@ -48,14 +50,28 @@ export const spyOn = bt.spyOn
 /** @since 4.0.0 */
 export const test = bt.test
 
+// chai's `assert(value, message)`: fails when `value` is falsy.
+function assertTruthy(value: unknown, message?: string): asserts value {
+  if (message !== undefined) {
+    nodeAssert.ok(value, message)
+  } else {
+    nodeAssert.ok(value)
+  }
+}
+
 /**
  * A chai-flavoured `assert` covering the surface `@effect/vitest` re-exports
  * from Vitest, so suites using `assert.strictEqual`, `assert.include`, … port
- * unchanged.
+ * unchanged. Like chai's, it is also callable: `assert(value, message)` fails
+ * when `value` is falsy. The chai methods (`isNull`, `lengthOf`, `deepInclude`,
+ * `sameMembers`, …) fail with chai's messages. Unlike chai, deep comparisons
+ * check prototypes: a class instance and a plain object with the same fields
+ * are not deeply equal.
  *
  * @since 4.0.0
  */
 export const assert: {
+  (value: unknown, message?: string): asserts value
   readonly fail: (message: string) => void
   readonly strictEqual: <A>(actual: A, expected: A, message?: string) => void
   readonly deepStrictEqual: <A>(actual: A, expected: A, message?: string) => void
@@ -69,8 +85,31 @@ export const assert: {
   readonly isUndefined: <A>(a: A | undefined) => void
   readonly throws: (thunk: () => void, error?: Error | ((u: unknown) => undefined)) => void
   readonly doesNotThrow: (thunk: () => void, message?: string) => void
-  readonly ok: (self: unknown, message?: string) => void
-} = {
+  readonly ok: (value: unknown, message?: string) => asserts value
+  readonly equal: <A>(actual: A, expected: A, message?: string) => void
+  readonly notStrictEqual: <A>(actual: A, expected: A, message?: string) => void
+  readonly deepEqual: <A>(actual: A, expected: A, message?: string) => void
+  readonly isNull: (value: unknown, message?: string) => asserts value is null
+  readonly isNotNull: <A>(value: A, message?: string) => asserts value is Exclude<A, null>
+  readonly isArray: (value: unknown, message?: string) => void
+  readonly lengthOf: (
+    value: { readonly length: number } | { readonly size: number },
+    length: number,
+    message?: string
+  ) => void
+  readonly isEmpty: (value: unknown, message?: string) => void
+  readonly isNotEmpty: (value: unknown, message?: string) => void
+  readonly isAbove: (value: number | Date, bound: number | Date, message?: string) => void
+  readonly isAtLeast: (value: number | Date, bound: number | Date, message?: string) => void
+  readonly isBelow: (value: number | Date, bound: number | Date, message?: string) => void
+  readonly isAtMost: (value: number | Date, bound: number | Date, message?: string) => void
+  readonly notInclude: (haystack: string | object, needle: unknown, message?: string) => void
+  readonly deepInclude: (haystack: string | object, needle: unknown, message?: string) => void
+  readonly notProperty: (value: unknown, property: PropertyKey, message?: string) => void
+  readonly includeMembers: <A>(superset: ReadonlyArray<A>, subset: ReadonlyArray<A>, message?: string) => void
+  readonly sameMembers: <A>(actual: ReadonlyArray<A>, expected: ReadonlyArray<A>, message?: string) => void
+  readonly sameDeepMembers: <A>(actual: ReadonlyArray<A>, expected: ReadonlyArray<A>, message?: string) => void
+} = Object.assign(assertTruthy, {
   fail: utils.fail,
   strictEqual: utils.strictEqual,
   deepStrictEqual: utils.deepStrictEqual,
@@ -84,8 +123,27 @@ export const assert: {
   isUndefined: utils.assertUndefined,
   throws: utils.throws,
   doesNotThrow: utils.doesNotThrow,
-  ok: utils.assertTrue
-}
+  ok: assertTruthy,
+  equal: chai.equal,
+  notStrictEqual: chai.notStrictEqual,
+  deepEqual: chai.deepEqual,
+  isNull: chai.isNull,
+  isNotNull: chai.isNotNull,
+  isArray: chai.isArray,
+  lengthOf: chai.lengthOf,
+  isEmpty: chai.isEmpty,
+  isNotEmpty: chai.isNotEmpty,
+  isAbove: chai.isAbove,
+  isAtLeast: chai.isAtLeast,
+  isBelow: chai.isBelow,
+  isAtMost: chai.isAtMost,
+  notInclude: chai.notInclude,
+  deepInclude: chai.deepInclude,
+  notProperty: chai.notProperty,
+  includeMembers: chai.includeMembers,
+  sameMembers: chai.sameMembers,
+  sameDeepMembers: chai.sameDeepMembers
+})
 
 /**
  * A stand-in for Vitest's `TestContext`. Bun's test runner doesn't pass a
@@ -139,15 +197,55 @@ export interface TestCollectorCallable {
   ): void
 }
 
+// After Vitest's `ExtractEachCallbackArgs`: the arguments a readonly tuple case
+// (`as const`) spreads into.
+type ExtractEachCallbackArgs<T extends ReadonlyArray<unknown>> = {
+  1: [T[0]]
+  2: [T[0], T[1]]
+  3: [T[0], T[1], T[2]]
+  4: [T[0], T[1], T[2], T[3]]
+  5: [T[0], T[1], T[2], T[3], T[4]]
+  6: [T[0], T[1], T[2], T[3], T[4], T[5]]
+  7: [T[0], T[1], T[2], T[3], T[4], T[5], T[6]]
+  8: [T[0], T[1], T[2], T[3], T[4], T[5], T[6], T[7]]
+  9: [T[0], T[1], T[2], T[3], T[4], T[5], T[6], T[7], T[8]]
+  10: [T[0], T[1], T[2], T[3], T[4], T[5], T[6], T[7], T[8], T[9]]
+  fallback: Array<T extends ReadonlyArray<infer U> ? U : never>
+}[
+  T extends Readonly<[unknown]> ? 1
+    : T extends Readonly<[unknown, unknown]> ? 2
+    : T extends Readonly<[unknown, unknown, unknown]> ? 3
+    : T extends Readonly<[unknown, unknown, unknown, unknown]> ? 4
+    : T extends Readonly<[unknown, unknown, unknown, unknown, unknown]> ? 5
+    : T extends Readonly<[unknown, unknown, unknown, unknown, unknown, unknown]> ? 6
+    : T extends Readonly<[unknown, unknown, unknown, unknown, unknown, unknown, unknown]> ? 7
+    : T extends Readonly<[unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown]> ? 8
+    : T extends Readonly<[unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown]> ? 9
+    : T extends Readonly<[unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown]> ? 10
+    : "fallback"
+]
+
 /**
- * A parameterized test registrar, mirroring `test.each`.
+ * A parameterized test registrar, mirroring Vitest's `test.each`: when every
+ * case is an array, each is spread into the test function's arguments;
+ * otherwise each case is passed whole. The test gets no context.
  *
  * @since 4.0.0
  */
 export interface TestEach {
+  <T extends Array<unknown> | [unknown]>(cases: ReadonlyArray<T>): (
+    name: string,
+    fn: (...args: T) => unknown | Promise<unknown>,
+    options?: number | TestOptions
+  ) => void
+  <T extends ReadonlyArray<unknown>>(cases: ReadonlyArray<T>): (
+    name: string,
+    fn: (...args: ExtractEachCallbackArgs<T>) => unknown | Promise<unknown>,
+    options?: number | TestOptions
+  ) => void
   <T>(cases: ReadonlyArray<T>): (
     name: string,
-    fn: (value: T, ctx: TestContext) => unknown | Promise<unknown>,
+    fn: (...args: Array<T>) => unknown | Promise<unknown>,
     options?: number | TestOptions
   ) => void
 }
@@ -267,6 +365,7 @@ export namespace BunTest {
     readonly layer: <R2, E>(layer: Layer.Layer<R2, E, R>, options?: {
       readonly concurrent?: boolean
       readonly timeout?: Duration.Input
+      readonly buildPerTest?: boolean
     }) => {
       (f: (it: BunTest.MethodsNonLive<R | R2>) => void): void
       (
@@ -312,6 +411,7 @@ export namespace BunTest {
       readonly memoMap?: Layer.MemoMap
       readonly timeout?: Duration.Input
       readonly excludeTestServices?: boolean
+      readonly buildPerTest?: boolean
     }) => {
       (f: (it: BunTest.MethodsNonLive<R | R2>) => void): void
       (
@@ -326,7 +426,7 @@ export namespace BunTest {
  * `bun:test`'s `expect` does not currently expose `addEqualityTesters`, so
  * this is a no-op kept for API parity with `@effect/vitest`. Compare values
  * that implement the `Equal` trait with `Equal.equals` (or the helpers in
- * `@voila.dev/effect-bun-test/utils`) instead.
+ * `@magoz/effect-bun-test/utils`) instead.
  *
  * @since 4.0.0
  */
@@ -346,10 +446,17 @@ export const live: BunTest.Tester<Scope.Scope> = internal.live
  * Share a `Layer` between multiple tests, optionally wrapping the tests in a
  * `describe` block if a name is provided.
  *
+ * Pass `buildPerTest: true` to build the layer once per test instead of once
+ * per block: each test gets new services, released when it finishes, while
+ * services from an enclosing `layer` block stay shared. A build failure fails
+ * only that test, and blocks nested in a per-test block are built per test as
+ * well. `timeout` has no effect on a per-test block, whose build counts
+ * against the test's own timeout.
+ *
  * @since 4.0.0
  *
  * ```ts
- * import { assert, layer } from "@voila.dev/effect-bun-test"
+ * import { assert, layer } from "@magoz/effect-bun-test"
  * import { Effect, Layer, Context } from "effect"
  *
  * class Foo extends Context.Service<Foo, "foo">()("Foo") {
@@ -372,6 +479,7 @@ export const layer: <R, E>(
     readonly memoMap?: Layer.MemoMap
     readonly timeout?: Duration.Input
     readonly excludeTestServices?: boolean
+    readonly buildPerTest?: boolean
   }
 ) => {
   (f: (it: BunTest.MethodsNonLive<R>) => void): void

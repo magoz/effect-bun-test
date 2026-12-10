@@ -1,9 +1,11 @@
 name: Check
 
-# `main` is covered by the Main workflow, which runs the same checks before it
-# publishes, so this one only guards the way in.
+# Typecheck and tests on every pull request and on `main`. Nothing is published:
+# consumers pin a commit of this repository as a git dependency.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -11,7 +13,7 @@ concurrency:
 
 jobs:
   check:
-    name: Types, build, tests
+    name: Types, tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,14 +25,11 @@ jobs:
           bun-version-file: package.json
 
       # Frozen: a lockfile that no longer matches package.json fails the job
-      # instead of silently resolving something else than what we publish.
+      # instead of silently resolving something else than what we test.
       - run: bun install --frozen-lockfile
 
       - name: Typecheck
         run: bun run check
-
-      - name: Build
-        run: bun run build
 
       - name: Test
         run: bun test
