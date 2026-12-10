@@ -9,8 +9,8 @@ const failsWith = (thunk: () => void, message: string) => {
   } catch (error) {
     thrown = error
   }
-  expect(thrown).toBeInstanceOf(AssertionError)
-  expect((thrown as AssertionError).message).toBe(message)
+  if (!(thrown instanceof AssertionError)) throw new Error(`expected an AssertionError, got ${String(thrown)}`)
+  expect(thrown.message).toBe(message)
 }
 
 describe("assert (chai methods)", () => {
@@ -131,6 +131,7 @@ describe("assert (chai methods)", () => {
     assert.notInclude("abc", "x")
     assert.notInclude({ a: 1, b: 2 }, { a: 1, b: 3 })
     assert.notInclude(new Set([1]), 2)
+    assert.notInclude({ a: 1 }, {})
     failsWith(() => assert.notInclude([1, 2], 2), "expected [ 1, 2 ] to not include 2")
     failsWith(() => assert.notInclude("abc", "b"), "expected 'abc' to not include 'b'")
     failsWith(

@@ -129,7 +129,7 @@ export const lengthOf = (
   if (value === null || value === undefined || !("length" in Object(value))) {
     return fail(`expected ${display(value)} to have property 'length'`, message, { actual: value })
   }
-  const actual = (value as { readonly length: number }).length
+  const actual: unknown = Reflect.get(Object(value), "length")
   if (actual !== length) {
     fail(`expected ${display(value)} to have a length of ${length} but got ${actual}`, message, {
       actual,
@@ -228,9 +228,8 @@ const includes = (
     return { found: typeof needle === "object" && needle !== null && haystack.has(needle) }
   }
   if (needle === null || typeof needle !== "object") return undefined
-  const record = haystack as Record<PropertyKey, unknown>
   for (const key of Object.keys(needle)) {
-    if (!(key in record) || !same(record[key], (needle as Record<PropertyKey, unknown>)[key])) {
+    if (!(key in haystack) || !same(Reflect.get(haystack, key), Reflect.get(needle, key))) {
       return { found: false, missing: key }
     }
   }
@@ -245,7 +244,11 @@ const invalidCombination = (haystack: unknown, needle: unknown, message: string 
     message
   )
 
-const isKeyedObject = (haystack: unknown): boolean =>
+// The value `needle` holds at `key`, as a message shows it.
+const needleAt = (needle: unknown, key: PropertyKey): unknown =>
+  typeof needle === "object" && needle !== null ? Reflect.get(needle, key) : undefined
+
+const isKeyedObject = (haystack: unknown): haystack is object =>
   typeof haystack === "object" && haystack !== null && !Array.isArray(haystack) &&
   !(haystack instanceof Set) && !(haystack instanceof Map) && !(haystack instanceof WeakSet)
 
@@ -255,16 +258,14 @@ export const notInclude = (haystack: string | object, needle: unknown, message?:
   if (result === undefined) return invalidCombination(haystack, needle, message)
   if (!result.found) return
   if (isKeyedObject(haystack)) {
-    const [key] = Object.keys(needle as object)
-    if (key !== undefined) {
-      fail(
-        `expected ${display(haystack)} to not have property ${display(key)} of ${
-          display((needle as Record<string, unknown>)[key])
-        }`,
-        message,
-        { actual: haystack, expected: needle }
-      )
-    }
+    const [key] = typeof needle === "object" && needle !== null ? Object.keys(needle) : []
+    // An object needle without properties checks nothing, so chai passes it.
+    if (key === undefined) return
+    fail(
+      `expected ${display(haystack)} to not have property ${display(key)} of ${display(needleAt(needle, key))}`,
+      message,
+      { actual: haystack, expected: needle }
+    )
   }
   fail(`expected ${display(haystack)} to not include ${display(needle)}`, message, {
     actual: haystack,
@@ -279,8 +280,7 @@ export const deepInclude = (haystack: string | object, needle: unknown, message?
   if (result.found) return
   if (isKeyedObject(haystack) && result.missing !== undefined) {
     const key = String(result.missing)
-    const record = haystack as Record<string, unknown>
-    if (!(key in record)) {
+    if (!(key in haystack)) {
       fail(`expected ${display(haystack)} to have deep property ${display(key)}`, message, {
         actual: haystack,
         expected: needle
@@ -288,8 +288,8 @@ export const deepInclude = (haystack: string | object, needle: unknown, message?
     }
     fail(
       `expected ${display(haystack)} to have deep property ${display(key)} of ${
-        display((needle as Record<string, unknown>)[key])
-      }, but got ${display(record[key])}`,
+        display(needleAt(needle, key))
+      }, but got ${display(Reflect.get(haystack, key))}`,
       message,
       { actual: haystack, expected: needle }
     )

@@ -30,6 +30,8 @@ it("assert is callable, as chai's assert(value, message)", () => {
   assert(1 + 1 === 2, "math works")
   assert("non-empty")
   expect(() => assert(0, "zero is falsy")).toThrow("zero is falsy")
+  assert.ok(1)
+  expect(() => assert.ok("", "empty is falsy")).toThrow("empty is falsy")
 })
 
 // each
@@ -61,9 +63,15 @@ it.each(readonlyCases)("each spreads a readonly tuple case into typed arguments:
   assert.strictEqual(n.toFixed(0).length, 1)
   assert.strictEqual(name.length, 3)
 })
-it.each(["a", "b"])("each passes a non-array case whole, then the context: %s", (value, ctx) => {
-  assert.include(["a", "b"], value)
-  assert.isTrue(ctx.signal instanceof AbortSignal)
+it.each(["a", "b"])("each passes a non-array case whole: %s", (...args) => {
+  assert.strictEqual(args.length, 1)
+  assert.include(["a", "b"], args[0])
+})
+it.each([[1], [2, 3]])("each spreads array cases of any length, and adds no context: %#", (...args) => {
+  assert.isTrue(args.every((arg) => typeof arg === "number"))
+})
+it.each<unknown>([1, [2, 3]])("each passes every case whole unless all are arrays: %#", (...args) => {
+  assert.strictEqual(args.length, 1)
 })
 
 // skip

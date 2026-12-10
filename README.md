@@ -12,10 +12,10 @@ runner speed and zero extra runner dependency.
 
 This is a maintained fork of
 [voila-voila-dev/effect-bun-test](https://github.com/voila-voila-dev/effect-bun-test)
-(`@voila.dev/effect-bun-test`) by Emilien Bidet, which did the port of
+(`@voila.dev/effect-bun-test`) by Emilien Bidet, who did the port of
 `@effect/vitest` to `bun:test` this package builds on. Credit for the design
-and most of the code is theirs, and the Effect team's for the parts ported from
-`@effect/vitest` (see [LICENSE](./LICENSE)).
+and most of the code is theirs, the Effect team's for the parts ported from
+`@effect/vitest`, and Vitest's for its `each` typing (see [LICENSE](./LICENSE)).
 
 We keep it so the suites we run on Bun get fixes when they need them. Every fix
 made here is also offered upstream as its own pull request, and this fork
@@ -25,14 +25,16 @@ What differs from upstream:
 
 - `assert` is callable, `assert(value, message)`, as chai's is
   ([upstream #5](https://github.com/voila-voila-dev/effect-bun-test/pull/5))
-- plain `it.each` spreads an array case into the test's arguments, as Vitest
-  and `bun:test` do
+- plain `it.each` passes its cases as Vitest's `test.each` does: each case
+  spread into the test's arguments when every case is an array, else each
+  passed whole, and no test context
   ([upstream #6](https://github.com/voila-voila-dev/effect-bun-test/pull/6))
 - `layer(…, { buildPerTest: true })` builds the layer once per test, as
   `@effect/vitest` 4.0.7+ does
   ([upstream #7](https://github.com/voila-voila-dev/effect-bun-test/pull/7))
 - `assert` has the chai methods Effect suites commonly use (`isNull`,
-  `lengthOf`, `deepInclude`, `sameMembers`, …)
+  `lengthOf`, `deepInclude`, `sameMembers`, …), and `assert.ok` checks
+  truthiness as chai's does
   ([upstream #8](https://github.com/voila-voila-dev/effect-bun-test/pull/8))
 - it is not published to npm: pin a commit as a git dependency (below)
 
@@ -44,6 +46,11 @@ there is no build step):
 ```sh
 bun add -d "github:magoz/effect-bun-test#<commit>" effect
 ```
+
+The package's entry points are TypeScript files that import with `.ts`
+extensions and from `bun:test`, so a project that type-checks them needs
+`"moduleResolution": "bundler"`, `"allowImportingTsExtensions": true` (with
+`noEmit`) and Bun's types (`@types/bun`).
 
 ## Usage
 
@@ -100,7 +107,9 @@ bun test
 - `assert` — a chai-flavoured assertion covering what Effect suites use from
   Vitest's re-exported `assert`: callable as `assert(value, message)` like chai's,
   plus chai's `isNull`, `lengthOf`, `deepInclude`, `sameMembers`, `isAbove`, …
-  with chai's failure messages
+  with chai's failure messages. Unlike chai, its deep comparisons check
+  prototypes: a class instance and a plain object with the same fields are not
+  deeply equal
 
 ### Timeouts actually interrupt fibers
 
