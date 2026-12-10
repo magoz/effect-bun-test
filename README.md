@@ -161,6 +161,13 @@ it.effect("cleans up on timeout", () =>
 - **Concurrent tests** — Bun allows no `onTestFinished` in a concurrent test,
   so a concurrent test that Bun's own timeout ends leaves its Effect running;
   give such tests their own timeout.
+- **Layer lifetime** — an anonymous `layer(…)(it => …)` builds its layer
+  before the enclosing suite's tests and releases it at the suite's end;
+  `@effect/vitest` 4.2 builds it when a test of the block first runs and
+  releases it after the block's last test (through Vitest's `aroundEach`,
+  which Bun 1.4.5 lacks). Nested `it.layer` blocks reuse the enclosing
+  layer through the memo map, not through 4.2's `Layer.fromBuildMemo`. Results
+  are the same; resources live longer.
 - **`it.for`** has no `skip`, `only` or `concurrent` variants yet.
 - **Hook scopes** — a `beforeAll` hook's scope closes at the hook's place among
   the suite's `afterAll` hooks, which Bun runs in the order they were
@@ -176,8 +183,8 @@ it.effect("cleans up on timeout", () =>
 There are no releases: consumers pin a commit. `version` in `package.json`
 follows upstream's scheme, `<effect major>.<effect minor>.<patch>`, naming the
 Effect line the sources are tested against: `4.2.x` peers on `effect@^4.2.0`
-and is tested against the exact `effect` its devDependency pins (4.2.1), which
-a test checks.
+and is tested against the exact `effect` its devDependency pins, which a test
+checks.
 
 ## License
 
