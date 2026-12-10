@@ -11,6 +11,8 @@ beforeAll(() => {
     stderr: "pipe",
     timeout: 20_000
   })
+  // Every fixture test fails, so the run must have finished with a failure.
+  assert.strictEqual(run.exitCode, 1)
   // Bun reports on stderr; Effect's logger writes to the console's stdout.
   stdout = run.stdout.toString()
   stderr = run.stderr.toString()
@@ -41,7 +43,7 @@ it("a test's failure is logged even when its timeout interrupted it", () => {
   // failure, and the defect a finalizer raised while its test was interrupted.
   const output = stdout + stderr
   assert.strictEqual(output.match(/\bERROR \(#\d+\)/g)?.length, 4)
-  assert.match(output, /ERROR \(#\d+\)[\s\S]*the finalizer died/)
+  assert.match(stdout, /ERROR \(#\d+\)[^]*?the finalizer died/)
 })
 
 it("it.prop refuses a callback that returns an Effect", () => {

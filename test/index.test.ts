@@ -446,3 +446,9 @@ it("for ran each case", () => {
 it.for([1])("for takes its options second too: %s", { timeout: 1_000 }, (value) => {
   assert.strictEqual(value, 1)
 })
+it.for([1])("for applies its options' flags: skip %s", { skip: true }, () => {
+  assert.fail("skipped anyway")
+})
+it.for([1])("for applies its options' flags: fails %s", { fails: true }, () => {
+  assert.fail("expected to fail")
+})
