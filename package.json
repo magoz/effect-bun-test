@@ -1,17 +1,17 @@
 {
-  "name": "@voila.dev/effect-bun-test",
-  "version": "0.0.0",
+  "name": "@magoz/effect-bun-test",
+  "version": "4.0.0",
   "type": "module",
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "license": "MIT",
-  "description": "Effect v4 testing helpers for Bun's native bun:test runner — the @effect/vitest API on Bun",
-  "homepage": "https://github.com/voila-voila-dev/effect-bun-test",
+  "description": "Effect v4 testing helpers for Bun's native bun:test runner — the @effect/vitest API on Bun. A maintained fork of voila-voila-dev/effect-bun-test.",
+  "homepage": "https://github.com/magoz/effect-bun-test",
   "repository": {
     "type": "git",
-    "url": "https://github.com/voila-voila-dev/effect-bun-test.git"
+    "url": "https://github.com/magoz/effect-bun-test.git"
   },
   "bugs": {
-    "url": "https://github.com/voila-voila-dev/effect-bun-test/issues"
+    "url": "https://github.com/magoz/effect-bun-test/issues"
   },
   "keywords": [
     "effect",
@@ -23,26 +23,18 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./utils": {
-      "types": "./dist/utils.d.ts",
-      "default": "./dist/utils.js"
-    }
+    ".": "./src/index.ts",
+    "./utils": "./src/utils.ts"
   },
   "files": [
-    "dist",
     "src",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
     "check": "tsc -p tsconfig.json",
     "test": "bun test",
-    "ci": "bun run check && bun run build && bun test"
+    "ci": "bun run check && bun test"
   },
   "peerDependencies": {
     "effect": "^4.0.3",

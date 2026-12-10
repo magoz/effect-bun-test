@@ -271,7 +271,7 @@ const TestEnv = Layer.mergeAll(TestConsole.layer, TestClock.layer())
 export const addEqualityTesters = () => {
   // No-op: `bun:test`'s `expect` does not currently expose
   // `addEqualityTesters`. Use `Equal.equals` directly (or the helpers in
-  // `@voila.dev/effect-bun-test/utils`) to compare values that implement the
+  // `@magoz/effect-bun-test/utils`) to compare values that implement the
   // `Equal` trait.
 }
 

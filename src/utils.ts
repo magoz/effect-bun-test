@@ -1,5 +1,5 @@
 /**
- * Provides assertion helpers used by `@voila.dev/effect-bun-test` tests.
+ * Provides assertion helpers used by `@magoz/effect-bun-test` tests.
  *
  * This module defines small assertion functions built on Node's `assert` and
  * Effect's equality support. The helpers cover basic equality, thrown errors,

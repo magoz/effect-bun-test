@@ -107,7 +107,7 @@ it.live.fails("interrupts on timeout", (ctx) =>
 
     ctx.onTestFailed(() => {
       if (acquired) {
-        console.error("'effect is interrupted on timeout' @voila.dev/effect-bun-test test failed")
+        console.error("'effect is interrupted on timeout' @magoz/effect-bun-test test failed")
       }
     })
 

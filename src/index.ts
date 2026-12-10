@@ -425,7 +425,7 @@ export namespace BunTest {
  * `bun:test`'s `expect` does not currently expose `addEqualityTesters`, so
  * this is a no-op kept for API parity with `@effect/vitest`. Compare values
  * that implement the `Equal` trait with `Equal.equals` (or the helpers in
- * `@voila.dev/effect-bun-test/utils`) instead.
+ * `@magoz/effect-bun-test/utils`) instead.
  *
  * @since 4.0.0
  */
@@ -455,7 +455,7 @@ export const live: BunTest.Tester<Scope.Scope> = internal.live
  * @since 4.0.0
  *
  * ```ts
- * import { assert, layer } from "@voila.dev/effect-bun-test"
+ * import { assert, layer } from "@magoz/effect-bun-test"
  * import { Effect, Layer, Context } from "effect"
  *
  * class Foo extends Context.Service<Foo, "foo">()("Foo") {
