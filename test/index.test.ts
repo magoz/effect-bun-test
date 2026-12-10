@@ -156,6 +156,11 @@ describe("layer", () => {
         expect(foo).toEqual("foo")
       }))
 
+    it.for(["x"])("has Vitest's for: %s", (value, ctx) => {
+      assert.strictEqual(value, "x")
+      assert.isTrue(ctx.signal instanceof AbortSignal)
+    })
+
     it.layer(Bar.layer)("nested", (it) => {
       it.effect("adds context", () =>
         Effect.gen(function*() {
@@ -423,4 +428,27 @@ describe("property failures", () => {
       ),
     { fails: true, timeout: 10, arbitrary: { runs: 1, maxDiscards: 0, seed: "property-timeout" } }
   )
+})
+
+// for
+
+const forCases: Array<string> = []
+it.for(["a", "b"])("for passes a case whole, then the context: %s", (value, ctx) => {
+  forCases.push(value)
+  assert.isTrue(ctx.signal instanceof AbortSignal)
+})
+it.for([[1, 2]])("for passes an array case whole too: %s", (pair) => {
+  assert.deepStrictEqual(pair, [1, 2])
+})
+it("for ran each case", () => {
+  assert.deepStrictEqual(forCases, ["a", "b"])
+})
+it.for([1])("for takes its options second too: %s", { timeout: 1_000 }, (value) => {
+  assert.strictEqual(value, 1)
+})
+it.for([1])("for applies its options' flags: skip %s", { skip: true }, () => {
+  assert.fail("skipped anyway")
+})
+it.for([1])("for applies its options' flags: fails %s", { fails: true }, () => {
+  assert.fail("expected to fail")
 })

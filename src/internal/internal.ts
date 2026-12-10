@@ -48,7 +48,7 @@ const bunTest = test as unknown as BunTestApi
 
 /**
  * `bun:test`'s `%s`-style title interpolation, reimplemented for the chained
- * registrars (`skip.each`) that Bun does not expose natively.
+ * registrars (`skip.each`, `for`) that Bun does not expose natively.
  */
 const formatEachName = (name: string, value: unknown, index: number): string => {
   const values = Array.isArray(value) ? value : [value]
@@ -235,6 +235,28 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
   ) => {
     bunTest.each(eachArguments(cases))(name, (...args) => settle(fn(...args)), toBunOptions(options))
   }) as BunTest.TestEach,
+  // Vitest's `test.for`: each case passed whole, then the test context; its
+  // title formatted from the case's items, as Vitest's is. Each case registers
+  // as a plain test does, so the options' flags (`skip`, `fails`, …) apply.
+  for: <T>(cases: ReadonlyArray<T>) => {
+    type Fn = (value: T, ctx: BunTest.TestContext) => unknown
+    function register(name: string, fn: Fn, options?: number | BunTest.TestOptions): void
+    function register(name: string, options: BunTest.TestOptions, fn: Fn): void
+    function register(
+      name: string,
+      second: BunTest.TestOptions | Fn,
+      third?: Fn | number | BunTest.TestOptions
+    ): void {
+      const [fn, options] = typeof second === "function"
+        ? [second, typeof third === "function" ? undefined : third]
+        : [typeof third === "function" ? third : undefined, second]
+      if (fn === undefined) throw new TypeError("it.for needs a test function")
+      cases.forEach((value, index) => {
+        baseCollector(formatEachName(name, value, index), (ctx) => fn(value, ctx), options)
+      })
+    }
+    return register
+  },
   describe
 })
 
@@ -242,32 +264,44 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
 // Effect runner
 // ----------------------------------------------------------------------------
 
-const runPromise: <E, A>(
-  _: Effect.Effect<A, E, never>,
-  ctx?: BunTest.TestContext | undefined
-) => Promise<A> = Effect.fnUntraced(
-  function*<E, A>(effect: Effect.Effect<A, E>, _ctx?: BunTest.TestContext) {
-    const exit = yield* Effect.exit(effect)
-    if (Exit.isFailure(exit)) {
-      const errors = Cause.prettyErrors(exit.cause)
-      for (let i = 0; i < errors.length; i++) {
-        yield* Effect.logError(errors[i])
-      }
+/**
+ * Runs a test's Effect as `@effect/vitest` 4.2 does: only the test itself is
+ * interruptible, so once the signal aborts, its failures and the defects its
+ * finalizers raise are still logged. A test its signal's abort interrupted
+ * (its timeout) fails with the abort's reason, ahead of any defect raised
+ * meanwhile, not with the interruption.
+ */
+const runPromise = <E, A>(effect: Effect.Effect<A, E>, ctx?: BunTest.TestContext): Promise<A> =>
+  Effect.runPromise(
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function*() {
+        const exit = yield* Effect.exit(restore(effect))
+        if (Exit.isSuccess(exit)) return exit.value
+        const aborted = ctx !== undefined && ctx.signal.aborted && Cause.hasInterrupts(exit.cause)
+        const cause: Cause.Cause<E> = aborted
+          ? Cause.fromReasons([
+            Cause.makeDieReason(ctx.signal.reason),
+            ...exit.cause.reasons.filter((reason) => !Cause.isInterruptReason(reason))
+          ])
+          : exit.cause
+        const errors = Cause.prettyErrors(cause)
+        for (let i = 0; i < errors.length; i++) {
+          yield* Effect.logError(errors[i])
+        }
+        return yield* Effect.failCause(cause)
+      })
+    ),
+    { signal: ctx?.signal }
+  ).then(
+    async (value) => {
+      if (ctx !== undefined) await flush(ctx, false)
+      return value
+    },
+    async (error) => {
+      if (ctx !== undefined) await flush(ctx, true)
+      throw error
     }
-    return yield* exit
-  },
-  (effect, _, ctx) =>
-    Effect.runPromise(effect, { signal: ctx?.signal }).then(
-      async (value) => {
-        if (ctx !== undefined) await flush(ctx, false)
-        return value
-      },
-      async (error) => {
-        if (ctx !== undefined) await flush(ctx, true)
-        throw error
-      }
-    )
-)
+  )
 
 // What Bun throws when `onTestFinished` is called in a concurrent test.
 const isConcurrentRefusal = (error: unknown): boolean =>
@@ -615,7 +649,14 @@ export const prop: BunTest.BunTest.Methods["prop"] = (name, arbitraries, self, t
       return runCheck(
         ctx,
         arbitrary,
-        (values) => (self(values as any, ctx) as unknown) !== false,
+        (values) => {
+          const result: unknown = self(values as any, ctx)
+          // As `@effect/vitest` 4.2: an Effect returned here would never run.
+          if (result !== undefined && typeof result !== "boolean") {
+            throw new TypeError("it.prop callbacks must return boolean or void. Use it.effect.prop for Effect callbacks.")
+          }
+          return result !== false
+        },
         checkOptions(timeout)
       )
     },

@@ -43,6 +43,11 @@ What differs from upstream:
 - here only so far: `beforeAll` and `beforeEach` run a hook that returns an
   Effect, in a scope closed after the suite or the test, and run a cleanup
   function a hook returns (differences from `@effect/vitest` below)
+- here only so far, as `@effect/vitest` 4.2: a test that its own timeout
+  interrupted fails with "Test timed out after N ms" (not "All fibers
+  interrupted without error"), its failures and its finalizers' defects are
+  still logged, `it.prop` refuses a callback that returns an Effect (use
+  `it.effect.prop`), and `it.for` passes each case whole with the test context
 - it is not published to npm: pin a commit as a git dependency (below)
 
 ## Installation
@@ -102,6 +107,8 @@ bun test
 - `it.effect` — runs the test under `TestClock` + `TestConsole`, in a `Scope`
 - `it.live` — same, against the live services
 - `it.effect.skip / .only / .skipIf / .runIf / .fails / .each / .prop`
+- `it.each` (cases spread as Vitest's `test.each`) and `it.for` (each case
+  whole, then the test context, as Vitest's `test.for`)
 - `layer(myLayer)(...)` — share a memoized `Layer` across tests, with nested
   `it.layer` and automatic release; `excludeTestServices` supported,
   `concurrent` runs a named block's tests concurrently (`describe.concurrent`),
@@ -128,7 +135,9 @@ Bun's own test timeout fails the test but cannot stop the Effect running
 behind it. A timeout given to the test is owned
 by the wrapper instead: when it fires, the test context's `AbortSignal` aborts,
 the fiber is interrupted, and its finalizers run — Bun keeps a slightly larger
-timeout as a backstop.
+timeout as a backstop. The test then fails with "Test timed out after N ms"
+(ahead of any defect its finalizers raised); only a fiber that takes more than
+a second more to stop shows Bun's own timeout message.
 
 A test without its own timeout runs under Bun's (the default, `bunfig.toml`'s
 or `--timeout`). When that ends the test, the wrapper aborts its signal once
@@ -151,6 +160,7 @@ it.effect("cleans up on timeout", () =>
 - **Concurrent tests** — Bun allows no `onTestFinished` in a concurrent test,
   so a concurrent test that Bun's own timeout ends leaves its Effect running;
   give such tests their own timeout.
+- **`it.for`** has no `skip`, `only` or `concurrent` variants yet.
 - **Hook scopes** — a `beforeAll` hook's scope closes at the hook's place among
   the suite's `afterAll` hooks, which Bun runs in the order they were
   registered; `@effect/vitest` closes it after them all. In a concurrent test,

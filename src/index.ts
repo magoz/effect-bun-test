@@ -281,6 +281,19 @@ export interface TestEach {
 }
 
 /**
+ * A parameterized test registrar, mirroring Vitest's `test.for`: each case is
+ * passed whole, followed by the test context.
+ *
+ * @since 4.0.0
+ */
+export interface TestFor {
+  <T>(cases: ReadonlyArray<T>): {
+    (name: string, fn: (value: T, ctx: TestContext) => unknown | Promise<unknown>, options?: number | TestOptions): void
+    (name: string, options: TestOptions, fn: (value: T, ctx: TestContext) => unknown | Promise<unknown>): void
+  }
+}
+
+/**
  * The full test collector surface: the callable registrar plus the chained
  * helpers (`skip`, `only`, `each`, `describe`, ...).
  *
@@ -294,6 +307,7 @@ export interface Collector extends TestCollectorCallable {
   readonly runIf: (condition: unknown) => TestCollectorCallable
   readonly fails: TestCollectorCallable
   readonly each: TestEach
+  readonly for: TestFor
   readonly describe: typeof bt.describe
 }
 
@@ -409,8 +423,8 @@ export namespace BunTest {
      *
      * **Details**
      *
-     * Returning `false` or throwing falsifies the property and triggers shrinking. A callback that returns normally
-     * without returning `false` passes for that generated input.
+     * Returning `false` or throwing falsifies the property and triggers shrinking. Returning `true` or `undefined`
+     * passes for that generated input. Other return values are rejected; use `it.effect.prop` for Effect callbacks.
      *
      * @since 4.0.0
      */
@@ -422,7 +436,7 @@ export namespace BunTest {
           [K in keyof Arbs]: ArbitraryValue<Arbs[K]>
         },
         ctx: TestContext
-      ) => void,
+      ) => boolean | void,
       timeout?:
         | number
         | TestOptions & {
