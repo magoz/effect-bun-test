@@ -424,3 +424,17 @@ describe("property failures", () => {
     { fails: true, timeout: 10, arbitrary: { runs: 1, maxDiscards: 0, seed: "property-timeout" } }
   )
 })
+
+// for
+
+const forCases: Array<string> = []
+it.for(["a", "b"])("for passes a case whole, then the context: %s", (value, ctx) => {
+  forCases.push(value)
+  assert.isTrue(ctx.signal instanceof AbortSignal)
+})
+it.for([[1, 2]])("for passes an array case whole too: %s", (pair) => {
+  assert.deepStrictEqual(pair, [1, 2])
+})
+it("for ran each case", () => {
+  assert.deepStrictEqual(forCases, ["a", "b"])
+})

@@ -48,7 +48,7 @@ const bunTest = test as unknown as BunTestApi
 
 /**
  * `bun:test`'s `%s`-style title interpolation, reimplemented for the chained
- * registrars (`skip.each`) that Bun does not expose natively.
+ * registrars (`skip.each`, `for`) that Bun does not expose natively.
  */
 const formatEachName = (name: string, value: unknown, index: number): string => {
   const values = Array.isArray(value) ? value : [value]
@@ -235,6 +235,18 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
   ) => {
     bunTest.each(eachArguments(cases))(name, (...args) => settle(fn(...args)), toBunOptions(options))
   }) as BunTest.TestEach,
+  // Vitest's `test.for`: each case passed whole, then the test context; its
+  // title formatted from the case's items, as Vitest's is.
+  for: <T>(cases: ReadonlyArray<T>) =>
+  (
+    name: string,
+    fn: (value: T, ctx: BunTest.TestContext) => unknown | Promise<unknown>,
+    options?: number | BunTest.TestOptions
+  ) => {
+    cases.forEach((value, index) => {
+      bunTest(formatEachName(name, value, index), withContext((ctx) => fn(value, ctx)), toBunOptions(options))
+    })
+  },
   describe
 })
 
@@ -242,32 +254,38 @@ export const defaultApi: BunTest.Collector = Object.assign(baseCollector, {
 // Effect runner
 // ----------------------------------------------------------------------------
 
-const runPromise: <E, A>(
-  _: Effect.Effect<A, E, never>,
-  ctx?: BunTest.TestContext | undefined
-) => Promise<A> = Effect.fnUntraced(
-  function*<E, A>(effect: Effect.Effect<A, E>, _ctx?: BunTest.TestContext) {
-    const exit = yield* Effect.exit(effect)
-    if (Exit.isFailure(exit)) {
-      const errors = Cause.prettyErrors(exit.cause)
-      for (let i = 0; i < errors.length; i++) {
-        yield* Effect.logError(errors[i])
-      }
+/**
+ * Runs a test's Effect as `@effect/vitest` 4.2 does: only the test itself is
+ * interruptible, so once the signal aborts, its failures and the defects its
+ * finalizers raise are still logged. A test the wrapper's timeout interrupted
+ * fails with that timeout (the signal's reason), not with the interruption.
+ */
+const runPromise = <E, A>(effect: Effect.Effect<A, E>, ctx?: BunTest.TestContext): Promise<A> =>
+  Effect.runPromise(
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function*() {
+        const exit = yield* Effect.exit(restore(effect))
+        if (Exit.isSuccess(exit)) return exit.value
+        const timedOut = ctx !== undefined && ctx.signal.aborted && Cause.hasInterruptsOnly(exit.cause)
+        const cause: Cause.Cause<E> = timedOut ? Cause.die(ctx.signal.reason) : exit.cause
+        const errors = Cause.prettyErrors(cause)
+        for (let i = 0; i < errors.length; i++) {
+          yield* Effect.logError(errors[i])
+        }
+        return yield* Effect.failCause(cause)
+      })
+    ),
+    { signal: ctx?.signal }
+  ).then(
+    async (value) => {
+      if (ctx !== undefined) await flush(ctx, false)
+      return value
+    },
+    async (error) => {
+      if (ctx !== undefined) await flush(ctx, true)
+      throw error
     }
-    return yield* exit
-  },
-  (effect, _, ctx) =>
-    Effect.runPromise(effect, { signal: ctx?.signal }).then(
-      async (value) => {
-        if (ctx !== undefined) await flush(ctx, false)
-        return value
-      },
-      async (error) => {
-        if (ctx !== undefined) await flush(ctx, true)
-        throw error
-      }
-    )
-)
+  )
 
 // What Bun throws when `onTestFinished` is called in a concurrent test.
 const isConcurrentRefusal = (error: unknown): boolean =>
@@ -615,7 +633,14 @@ export const prop: BunTest.BunTest.Methods["prop"] = (name, arbitraries, self, t
       return runCheck(
         ctx,
         arbitrary,
-        (values) => (self(values as any, ctx) as unknown) !== false,
+        (values) => {
+          const result: unknown = self(values as any, ctx)
+          // As `@effect/vitest` 4.2: an Effect returned here would never run.
+          if (result !== undefined && typeof result !== "boolean") {
+            throw new TypeError("it.prop callbacks must return boolean or void. Use it.effect.prop for Effect callbacks.")
+          }
+          return result !== false
+        },
         checkOptions(timeout)
       )
     },

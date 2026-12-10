@@ -43,6 +43,11 @@ What differs from upstream:
 - here only so far: `beforeAll` and `beforeEach` run a hook that returns an
   Effect, in a scope closed after the suite or the test, and run a cleanup
   function a hook returns (differences from `@effect/vitest` below)
+- here only so far, as `@effect/vitest` 4.2: a test that its own timeout
+  interrupted fails with "Test timed out after N ms" (not "All fibers
+  interrupted without error"), its failures and its finalizers' defects are
+  still logged, `it.prop` refuses a callback that returns an Effect (use
+  `it.effect.prop`), and `it.for` passes each case whole with the test context
 - it is not published to npm: pin a commit as a git dependency (below)
 
 ## Installation
@@ -102,6 +107,8 @@ bun test
 - `it.effect` — runs the test under `TestClock` + `TestConsole`, in a `Scope`
 - `it.live` — same, against the live services
 - `it.effect.skip / .only / .skipIf / .runIf / .fails / .each / .prop`
+- `it.each` (cases spread as Vitest's `test.each`) and `it.for` (each case
+  whole, then the test context, as Vitest's `test.for`)
 - `layer(myLayer)(...)` — share a memoized `Layer` across tests, with nested
   `it.layer` and automatic release; `excludeTestServices` supported,
   `concurrent` runs a named block's tests concurrently (`describe.concurrent`),

@@ -197,10 +197,11 @@ it("a defect a timed-out hook raises when interrupted is still reported", () => 
     stdout: "pipe",
     stderr: "pipe"
   })
-  const output = run.stderr.toString()
+  // Bun reports on stderr; Effect's logger writes to the console's stdout.
+  const output = run.stdout.toString() + run.stderr.toString()
   assert.strictEqual(run.exitCode, 1)
-  // Logged when the hook's fiber ends, and reported by Bun as an error: the
-  // hook had already failed by its timeout when the defect came.
-  assert.include(output, "the interrupted hook died")
-  assert.include(output, "Unhandled error between tests")
+  // Logged as an error when the hook's fiber ends (the hook had already failed
+  // by its timeout). Bun 1.4.5 also reports the late rejection as an
+  // "Unhandled error between tests"; the 1.4.6 canary does not.
+  assert.match(output, /ERROR \(#\d+\)[\s\S]*the interrupted hook died/)
 }, 20_000)
