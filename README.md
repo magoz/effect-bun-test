@@ -119,7 +119,7 @@ bun test
 ### Timeouts actually interrupt fibers
 
 Bun's own test timeout fails the test but cannot stop the Effect running
-behind it, so finalizers would never run. A timeout given to the test is owned
+behind it. A timeout given to the test is owned
 by the wrapper instead: when it fires, the test context's `AbortSignal` aborts,
 the fiber is interrupted, and its finalizers run — Bun keeps a slightly larger
 timeout as a backstop.
@@ -140,6 +140,9 @@ it.effect("cleans up on timeout", () =>
 - **`addEqualityTesters`** is a no-op — `bun:test`'s `expect` does not expose
   `addEqualityTesters`. Compare `Equal` values with `Equal.equals` or the
   `/utils` helpers.
+- **Concurrent tests** — Bun allows no `onTestFinished` in a concurrent test,
+  so a concurrent test that Bun's own timeout ends leaves its Effect running;
+  give such tests their own timeout.
 - **`TestContext`** — Bun doesn't pass a context object to test functions, so
   the wrapper synthesises one (`signal`, `onTestFinished`, `onTestFailed`).
 

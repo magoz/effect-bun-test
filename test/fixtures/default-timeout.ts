@@ -9,7 +9,8 @@ setDefaultTimeout(100)
 let released = false
 
 it.live("a test over Bun's default timeout", () =>
-  Effect.acquireRelease(Effect.void, () => Effect.sync(() => released = true)).pipe(
+  // An asynchronous release: the next test sees it only if it waited for it.
+  Effect.acquireRelease(Effect.void, () => Effect.sleep("20 millis").pipe(Effect.andThen(Effect.sync(() => released = true)))).pipe(
     Effect.andThen(Effect.never)
   ))
 

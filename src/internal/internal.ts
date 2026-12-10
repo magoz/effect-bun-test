@@ -282,10 +282,10 @@ const runPromise: <E, A>(
 const settleOnFinish = <A>(ctx: BunTest.TestContext, promise: Promise<A>): Promise<A | undefined> => {
   let settled = false
   let endedFirst = false
-  const settle = () => {
+  const markSettled = () => {
     settled = true
   }
-  promise.then(settle, settle)
+  promise.then(markSettled, markSettled)
   const interrupt = () => {
     if (settled) return
     endedFirst = true
@@ -294,8 +294,9 @@ const settleOnFinish = <A>(ctx: BunTest.TestContext, promise: Promise<A>): Promi
   }
   try {
     onTestFinished(interrupt)
-  } catch {
-    // A concurrent test (above).
+  } catch (error) {
+    // A concurrent test (above); anything else Bun refuses is not ours to hide.
+    if (!(error instanceof Error && error.message.includes("concurrent test"))) throw error
   }
   return promise.catch((error: unknown) => {
     if (endedFirst) return undefined
@@ -383,10 +384,11 @@ const runCheck = <A, E>(
 // ----------------------------------------------------------------------------
 
 /**
- * Bun's timeout fails the test but cannot interrupt the Effect fiber behind
- * it, so finalizers would never run. The wrapper owns the timeout instead:
- * it aborts the context's signal (interrupting the fiber and running its
- * finalizers), while Bun keeps a slightly larger timeout as a backstop.
+ * A timeout given to the test is the wrapper's: it aborts the context's signal
+ * (interrupting the fiber and running its finalizers) before the test ends,
+ * while Bun keeps a slightly larger timeout as a backstop. Under Bun's own
+ * timeout the fiber is interrupted only after Bun ends the test
+ * (`settleOnFinish`).
  */
 const makeTestContext = (timeout?: number | BunTest.TestOptions): BunTest.TestContext => {
   const ctx = makeContext()
