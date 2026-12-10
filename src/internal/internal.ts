@@ -269,6 +269,10 @@ const runPromise: <E, A>(
     )
 )
 
+// What Bun throws when `onTestFinished` is called in a concurrent test.
+const isConcurrentRefusal = (error: unknown): boolean =>
+  error instanceof Error && error.message.includes("concurrent test")
+
 /**
  * Bun ends a test that outlives its own timeout (the default, or `--timeout`)
  * but cannot stop what the test awaits, so the Effect would run on, its
@@ -297,7 +301,7 @@ const settleOnFinish = <A>(ctx: BunTest.TestContext, promise: Promise<A>): Promi
     onTestFinished(interrupt)
   } catch (error) {
     // A concurrent test (above); anything else Bun refuses is not ours to hide.
-    if (!(error instanceof Error && error.message.includes("concurrent test"))) throw error
+    if (!isConcurrentRefusal(error)) throw error
   }
   return promise.catch((error: unknown) => {
     if (endedFirst) return undefined
@@ -356,27 +360,50 @@ const startHook = (fn: () => unknown): StartedHook => {
   }
 }
 
+/** A hook as `bun:test` and Vitest take it, or in Bun's `done`-callback form. */
+type Hook = (() => unknown) | ((done: (error?: unknown) => void) => void)
+
+/** A hook's timeout: milliseconds, or Bun's options. */
+type HookOptions = number | { readonly timeout?: number }
+
+// Bun hands a callback to a hook that declares a parameter; such a hook is
+// Bun's own form, left to Bun.
+const takesDone = (fn: Hook): fn is (done: (error?: unknown) => void) => void => fn.length > 0
+
 /** @internal */
-export const effectBeforeAll = (fn: () => unknown, timeout?: number): void => {
+export const effectBeforeAll = (fn: Hook, options?: HookOptions): void => {
+  if (takesDone(fn)) return beforeAll(fn, options)
   let started: StartedHook | undefined
   beforeAll(() => {
     started = startHook(fn)
     return started.done
-  }, timeout)
-  afterAll(() => started?.release(), timeout)
+  }, options)
+  // Bun runs `afterAll` hooks in the order they were registered (and runs them
+  // after a `beforeAll` that failed or timed out), so the scope closes here,
+  // at the hook's place among them: Vitest closes it after every `afterAll`.
+  afterAll(() => started?.release(), options)
 }
 
 /** @internal */
-export const effectBeforeEach = (fn: () => unknown, timeout?: number): void => {
-  // Released in the order they started: a test's `afterEach` follows its own
-  // `beforeEach`.
-  const started: Array<StartedHook> = []
+export const effectBeforeEach = (fn: Hook, options?: HookOptions): void => {
+  if (takesDone(fn)) return beforeEach(fn, options)
+  // Bun refuses `onTestFinished` in a concurrent test, and nothing else ties a
+  // hook to its test there: those scopes close after the suite.
+  const unpaired: Array<StartedHook> = []
   beforeEach(() => {
-    const hook = startHook(fn)
-    started.push(hook)
-    return hook.done
-  }, timeout)
-  afterEach(() => started.shift()?.release(), timeout)
+    const started = startHook(fn)
+    try {
+      // Registered from the hook, so each test releases its own scope, after
+      // its `afterEach` hooks, as Vitest runs a `beforeEach` cleanup; Bun runs
+      // it when the hook failed or timed out too.
+      onTestFinished(started.release)
+    } catch (error) {
+      if (!isConcurrentRefusal(error)) throw error
+      unpaired.push(started)
+    }
+    return started.done
+  }, options)
+  afterAll(() => Promise.all(unpaired.splice(0).map((started) => started.release())).then(constVoid), options)
 }
 
 /** @internal */

@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { afterAll, assert, beforeAll, beforeEach, describe, it } from "../src/index.ts"
+import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, it } from "../src/index.ts"
 
 // Hooks that return an Effect run it, as `@effect/vitest`'s do: in a scope of
 // its own, closed after the suite (`beforeAll`) or after each test
@@ -73,6 +73,44 @@ describe("hooks returning a cleanup", () => {
   })
 })
 
+describe("a beforeEach scope", () => {
+  const open: Array<string> = []
+
+  beforeEach(() =>
+    Effect.acquireRelease(
+      Effect.sync(() => open.push("resource")),
+      () => Effect.sync(() => open.pop())
+    )
+  )
+  afterEach(() => {
+    assert.deepStrictEqual(open, ["resource"], "still open in the test's afterEach")
+  })
+
+  it("closes after the test's afterEach hooks, as in Vitest", () => {
+    assert.deepStrictEqual(open, ["resource"])
+  })
+})
+
+describe.concurrent("a beforeEach in concurrent tests", () => {
+  let acquired = 0
+  let releasedCount = 0
+
+  beforeEach(() => Effect.acquireRelease(Effect.sync(() => acquired++), () => Effect.sync(() => releasedCount++)))
+
+  it("runs for one", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.isAbove(acquired, 0)
+  })
+
+  it("and for another", () => {
+    assert.isAbove(acquired, 0)
+  })
+
+  afterAll(() => {
+    assert.strictEqual(releasedCount, 2)
+  })
+})
+
 describe("plain hooks", () => {
   let value = 0
 
@@ -89,15 +127,50 @@ describe("plain hooks", () => {
   })
 })
 
-it("a hook's failing Effect fails its suite and closes its scope", () => {
+describe("a plain beforeEach returning a cleanup", () => {
+  const cleaned: Array<number> = []
+  let runs = 0
+
+  beforeEach(() => {
+    runs++
+    return () => cleaned.push(runs)
+  }, { timeout: 1_000 })
+
+  it("runs it after the test", () => {
+    assert.deepStrictEqual(cleaned, [])
+  })
+
+  it("before the next", () => {
+    assert.deepStrictEqual(cleaned, [1])
+  })
+})
+
+describe("a beforeAll in Bun's done-callback form", () => {
+  let ready = false
+
+  beforeAll((done) => {
+    setTimeout(() => {
+      ready = true
+      done()
+    }, 1)
+  })
+
+  it("is left to Bun", () => {
+    assert.isTrue(ready)
+  })
+})
+
+it("a hook whose Effect fails or times out fails its suite, and its scope closes", () => {
   const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/fixtures/hook-failure.ts`], {
     stdout: "pipe",
     stderr: "pipe"
   })
   const output = run.stderr.toString()
   assert.strictEqual(run.exitCode, 1)
-  assert.include(output, "the hook failed")
-  // Bun lists only failures when it runs under an agent, so count them.
+  assert.include(output, "beforeAll failed")
+  assert.include(output, "beforeEach failed")
+  // Bun lists only failures when it runs under an agent, so count them; the
+  // last suite's test checks that every scope closed.
   assert.match(output, /^ 1 pass$/m)
-  assert.match(output, /^ 1 fail$/m)
+  assert.match(output, /^ 3 fail$/m)
 }, 20_000)
