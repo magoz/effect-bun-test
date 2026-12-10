@@ -48,6 +48,7 @@ What differs from upstream:
   interrupted without error"), its failures and its finalizers' defects are
   still logged, `it.prop` refuses a callback that returns an Effect (use
   `it.effect.prop`), and `it.for` passes each case whole with the test context
+- here only so far: it targets Effect 4.2 (upstream targets 4.0)
 - it is not published to npm: pin a commit as a git dependency (below)
 
 ## Installation
@@ -174,7 +175,9 @@ it.effect("cleans up on timeout", () =>
 
 There are no releases: consumers pin a commit. `version` in `package.json`
 follows upstream's scheme, `<effect major>.<effect minor>.<patch>`, naming the
-Effect line the sources are tested against.
+Effect line the sources are tested against: `4.2.x` peers on `effect@^4.2.0`
+and is tested against the exact `effect` its devDependency pins (4.2.1), which
+a test checks.
 
 ## License
 
