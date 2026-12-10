@@ -2,12 +2,12 @@
  * @since 4.0.0
  */
 
-import { afterAll, beforeAll, describe, test } from "bun:test"
+import { afterAll, beforeAll, describe, onTestFinished, test } from "bun:test"
 import * as Cause from "effect/Cause"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { flow, pipe } from "effect/Function"
+import { constVoid, flow, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import { isObject } from "effect/Predicate"
 import * as Schedule from "effect/Schedule"
@@ -268,8 +268,47 @@ const runPromise: <E, A>(
     )
 )
 
+/**
+ * Bun ends a test that outlives its own timeout (the default, or `--timeout`)
+ * but cannot stop what the test awaits, so the Effect would run on, its
+ * finalizers never run. Once Bun has finished the test, an Effect still running
+ * is interrupted through the test's signal, and the next test waits for its
+ * finalizers, as `@effect/vitest` does when Vitest aborts a test's signal. The
+ * interruption's own failure is not the test's: Bun already failed it.
+ *
+ * Bun refuses `onTestFinished` in a concurrent test, so there only a timeout
+ * given to the test itself (which the wrapper owns) interrupts the Effect.
+ */
+const settleOnFinish = <A>(ctx: BunTest.TestContext, promise: Promise<A>): Promise<A | undefined> => {
+  let settled = false
+  let endedFirst = false
+  const markSettled = () => {
+    settled = true
+  }
+  promise.then(markSettled, markSettled)
+  const interrupt = () => {
+    if (settled) return
+    endedFirst = true
+    contextState.get(ctx)?.controller.abort(new Error("The test ended before its Effect did"))
+    return promise.then(constVoid, constVoid)
+  }
+  try {
+    onTestFinished(interrupt)
+  } catch (error) {
+    // A concurrent test (above); anything else Bun refuses is not ours to hide.
+    if (!(error instanceof Error && error.message.includes("concurrent test"))) throw error
+  }
+  return promise.catch((error: unknown) => {
+    if (endedFirst) return undefined
+    throw error
+  })
+}
+
 /** @internal */
-const runTest = (ctx?: BunTest.TestContext) => <E, A>(effect: Effect.Effect<A, E>) => runPromise(effect, ctx)
+const runTest = (ctx?: BunTest.TestContext) => <E, A>(effect: Effect.Effect<A, E>) => {
+  const promise = runPromise(effect, ctx)
+  return ctx === undefined ? promise : settleOnFinish(ctx, promise)
+}
 
 /** @internal */
 export type TestContext = TestConsole.TestConsole | TestClock.TestClock
@@ -345,10 +384,11 @@ const runCheck = <A, E>(
 // ----------------------------------------------------------------------------
 
 /**
- * Bun's timeout fails the test but cannot interrupt the Effect fiber behind
- * it, so finalizers would never run. The wrapper owns the timeout instead:
- * it aborts the context's signal (interrupting the fiber and running its
- * finalizers), while Bun keeps a slightly larger timeout as a backstop.
+ * A timeout given to the test is the wrapper's: it aborts the context's signal
+ * (interrupting the fiber and running its finalizers) before the test ends,
+ * while Bun keeps a slightly larger timeout as a backstop. Under Bun's own
+ * timeout the fiber is interrupted only after Bun ends the test
+ * (`settleOnFinish`).
  */
 const makeTestContext = (timeout?: number | BunTest.TestOptions): BunTest.TestContext => {
   const ctx = makeContext()
@@ -418,7 +458,8 @@ const makeTester = <R>(
     it.only(name, testBody(self, timeout), withBackstopTimeout(timeout))
 
   // Bun spreads an array case into arguments; wrapping each case in a
-  // one-element tuple hands the Effect test the case whole, as `it.for` does.
+  // one-element tuple hands the Effect test the case whole, as Vitest's
+  // `it.for` does.
   const each: BunTest.BunTest.Tester<R>["each"] = (cases) => (name, self, timeout) =>
     it.each(cases.map((value) => [value]))(
       name,
