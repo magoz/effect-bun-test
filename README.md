@@ -18,8 +18,9 @@ and most of the code is theirs, the Effect team's for the parts ported from
 `@effect/vitest`, and Vitest's for its `each` typing (see [LICENSE](./LICENSE)).
 
 We keep it so the suites we run on Bun get fixes when they need them. Every fix
-made here is also offered upstream as its own pull request, and this fork
-follows upstream where upstream moves.
+made here is offered upstream too, as its own pull request (those marked "here
+only so far" are still to be sent), and this fork follows upstream where
+upstream moves.
 
 What differs from upstream:
 
@@ -37,6 +38,8 @@ What differs from upstream:
   `lengthOf`, `deepInclude`, `sameMembers`, …)
   ([upstream #8](https://github.com/voila-voila-dev/effect-bun-test/pull/8));
   here only so far, `assert.ok` checks truthiness as chai's does
+- here only so far: a test that Bun's own timeout ends has its Effect
+  interrupted and its finalizers run before the next test
 - it is not published to npm: pin a commit as a git dependency (below)
 
 ## Installation
@@ -116,10 +119,15 @@ bun test
 ### Timeouts actually interrupt fibers
 
 Bun's own test timeout fails the test but cannot stop the Effect running
-behind it, so finalizers would never run. The wrapper owns the timeout
-instead: when it fires, the test context's `AbortSignal` aborts, the fiber is
-interrupted, and its finalizers run — Bun keeps a slightly larger timeout as a
-backstop.
+behind it, so finalizers would never run. A timeout given to the test is owned
+by the wrapper instead: when it fires, the test context's `AbortSignal` aborts,
+the fiber is interrupted, and its finalizers run — Bun keeps a slightly larger
+timeout as a backstop.
+
+A test without its own timeout runs under Bun's (the default, `bunfig.toml`'s
+or `--timeout`). When that ends the test, the wrapper aborts its signal once Bun
+has finished it, and the next test waits for the finalizers. Bun allows no such
+hook in a concurrent test: there, give the test its own timeout.
 
 ```ts
 it.effect("cleans up on timeout", () =>
