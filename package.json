@@ -4,11 +4,14 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "license": "MIT",
-  "description": "Effect v4 testing helpers for Bun's native bun:test runner — the @effect/vitest API on Bun. A maintained fork of voila-voila-dev/effect-bun-test.",
+  "description": "Test Effect v4 programs with Bun's native test runner using the @effect/vitest API.",
   "homepage": "https://github.com/magoz/effect-bun-test",
   "repository": {
     "type": "git",
-    "url": "https://github.com/magoz/effect-bun-test.git"
+    "url": "git+https://github.com/magoz/effect-bun-test.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "bugs": {
     "url": "https://github.com/magoz/effect-bun-test/issues"
