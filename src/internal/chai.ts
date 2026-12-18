@@ -12,7 +12,7 @@
  * @since 4.0.0
  */
 import * as nodeAssert from "node:assert"
-import { inspect, isDeepStrictEqual } from "node:util"
+import { inspect, isDeepStrictEqual, types } from "node:util"
 
 // ----------------------------------------------------------------------------
 // Messages
@@ -29,6 +29,7 @@ const display = (value: unknown): string => {
   if (typeof value === "string") return quote(value)
   if (typeof value === "function") return `[Function ${value.name === "" ? "(anonymous)" : value.name}]`
   if (value instanceof Error) return `${value.name}: ${value.message}`
+  if (value instanceof WeakSet) return "WeakSet{…}"
   return inspect(value, { depth: 4, breakLength: Infinity }).replace(/\b(Map|Set)\(\d+\) \{/g, "$1{")
 }
 
@@ -104,6 +105,13 @@ export function isNotNull<A>(value: A, message?: string): asserts value is Exclu
 export const isArray = (value: unknown, message?: string): void => {
   if (!Array.isArray(value)) {
     fail(`expected ${display(value)} to be an array`, message, { actual: value })
+  }
+}
+
+/** @internal */
+export const isString = (value: unknown, message?: string): void => {
+  if (typeof value !== "string" && !types.isStringObject(value)) {
+    fail(`expected ${display(value)} to be a string`, message, { actual: value })
   }
 }
 
@@ -215,15 +223,23 @@ export const isAtMost = compare("most", "at most", (value, bound) => value <= bo
 const includes = (
   haystack: unknown,
   needle: unknown,
-  same: (a: unknown, b: unknown) => boolean
+  method: "include" | "notInclude" | "deepInclude"
 ): { readonly found: boolean; readonly missing?: PropertyKey } | undefined => {
   if (typeof haystack === "string") {
     return { found: typeof needle === "string" && haystack.includes(needle) }
   }
   if (haystack === null || typeof haystack !== "object") return undefined
-  if (Array.isArray(haystack)) return { found: haystack.some((element) => same(element, needle)) }
-  if (haystack instanceof Set) return { found: [...haystack].some((element) => same(element, needle)) }
-  if (haystack instanceof Map) return { found: [...haystack.values()].some((element) => same(element, needle)) }
+  const same = method === "deepInclude" ? isDeepStrictEqual : (a: unknown, b: unknown) => a === b
+  if (Array.isArray(haystack)) {
+    // Keep the original include's Array.includes behavior for NaN and sparse arrays.
+    return { found: method === "include" ? haystack.includes(needle) : haystack.some((v) => same(v, needle)) }
+  }
+  if (haystack instanceof Set || haystack instanceof Map) {
+    if (method !== "deepInclude") {
+      return { found: haystack instanceof Set ? haystack.has(needle) : [...haystack.values()].includes(needle) }
+    }
+    return { found: [...haystack.values()].some((v) => same(v, needle)) }
+  }
   if (haystack instanceof WeakSet) {
     return { found: typeof needle === "object" && needle !== null && haystack.has(needle) }
   }
@@ -254,7 +270,7 @@ const isKeyedObject = (haystack: unknown): haystack is object =>
 
 /** @internal */
 export const notInclude = (haystack: string | object, needle: unknown, message?: string): void => {
-  const result = includes(haystack, needle, (a, b) => a === b)
+  const result = includes(haystack, needle, "notInclude")
   if (result === undefined) return invalidCombination(haystack, needle, message)
   if (!result.found) return
   if (isKeyedObject(haystack)) {
@@ -273,32 +289,45 @@ export const notInclude = (haystack: string | object, needle: unknown, message?:
   })
 }
 
-/** @internal */
-export const deepInclude = (haystack: string | object, needle: unknown, message?: string): void => {
-  const result = includes(haystack, needle, isDeepStrictEqual)
+const assertInclusion = (
+  haystack: string | object | undefined,
+  needle: unknown,
+  message: string | undefined,
+  method: "include" | "deepInclude"
+): void => {
+  const deep = method === "deepInclude" ? "deep " : ""
+  const result = includes(haystack, needle, method)
   if (result === undefined) return invalidCombination(haystack, needle, message)
   if (result.found) return
   if (isKeyedObject(haystack) && result.missing !== undefined) {
     const key = String(result.missing)
     if (!(key in haystack)) {
-      fail(`expected ${display(haystack)} to have deep property ${display(key)}`, message, {
+      fail(`expected ${display(haystack)} to have ${deep}property ${display(key)}`, message, {
         actual: haystack,
         expected: needle
       })
     }
     fail(
-      `expected ${display(haystack)} to have deep property ${display(key)} of ${
+      `expected ${display(haystack)} to have ${deep}property ${display(key)} of ${
         display(needleAt(needle, key))
       }, but got ${display(Reflect.get(haystack, key))}`,
       message,
       { actual: haystack, expected: needle }
     )
   }
-  fail(`expected ${display(haystack)} to deep include ${display(needle)}`, message, {
+  fail(`expected ${display(haystack)} to ${deep}include ${display(needle)}`, message, {
     actual: haystack,
     expected: needle
   })
 }
+
+/** @internal */
+export const include = (haystack: string | object | undefined, needle: unknown, message?: string): void =>
+  assertInclusion(haystack, needle, message, "include")
+
+/** @internal */
+export const deepInclude = (haystack: string | object, needle: unknown, message?: string): void =>
+  assertInclusion(haystack, needle, message, "deepInclude")
 
 /** @internal */
 export const notProperty = (value: unknown, property: PropertyKey, message?: string): void => {
