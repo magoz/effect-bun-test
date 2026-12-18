@@ -13,6 +13,12 @@ const failsWith = (thunk: () => void, message: string) => {
   expect(thrown.message).toBe(message)
 }
 
+it("assert.include keeps strict string needles and Array.includes behavior", () => {
+  expect(() => assert.include("a1", 1)).toThrow(AssertionError)
+  assert.include([NaN], NaN)
+  assert.include(new Array<unknown>(1), undefined)
+})
+
 describe("assert (chai methods)", () => {
   it("prefixes chai's message with the caller's", () => {
     failsWith(() => assert.isNull("x", "custom"), "custom: expected 'x' to equal null")
@@ -54,6 +60,15 @@ describe("assert (chai methods)", () => {
   it("isArray", () => {
     assert.isArray([])
     failsWith(() => assert.isArray("x"), "expected 'x' to be an array")
+  })
+
+  it("isString", () => {
+    assert.isString("")
+    assert.isString("hello")
+    assert.isString(new String("hello"))
+    failsWith(() => assert.isString(42, "name"), "name: expected 42 to be a string")
+    failsWith(() => assert.isString(null), "expected null to be a string")
+    failsWith(() => assert.isString([]), "expected [] to be a string")
   })
 
   it("lengthOf", () => {
@@ -124,6 +139,57 @@ describe("assert (chai methods)", () => {
     assert.isAtMost(1, 2)
     failsWith(() => assert.isAtMost(3, 2), "expected 3 to be at most 2")
     failsWith(() => assert.isAtMost(2, "x" as never), "the argument to most must be a number")
+  })
+
+  it("include checks each object property by strict equality", () => {
+    const ref = {}
+    assert.include({ a: ref, b: 2 }, { a: ref })
+    assert.include({ a: 1 }, {})
+    assert.include({ a: undefined }, { a: undefined })
+    assert.include({}, { toString: Object.prototype.toString })
+    failsWith(() => assert.include({}, { a: undefined }, "row"), "row: expected {} to have property 'a'")
+    failsWith(
+      () => assert.include({ a: 1, b: 2 }, { a: 1, b: 9 }),
+      "expected { a: 1, b: 2 } to have property 'b' of 9, but got 2"
+    )
+    failsWith(
+      () => assert.include({ a: {} }, { a: {} }),
+      "expected { a: {} } to have property 'a' of {}, but got {}"
+    )
+  })
+
+  it("include looks for substrings, elements and map values", () => {
+    assert.include("abc", "b")
+    assert.include([1, 2], 2)
+    assert.include(new Set([1]), 1)
+    assert.include(new Map([["key", 1]]), 1)
+    const ref = {}
+    assert.include(new WeakSet([ref]), ref)
+    failsWith(() => assert.include(new WeakSet([ref]), {}), "expected WeakSet{…} to include {}")
+    failsWith(() => assert.include("abc", "x"), "expected 'abc' to include 'x'")
+    failsWith(() => assert.include([1, 2], 3), "expected [ 1, 2 ] to include 3")
+  })
+
+  it("include rejects invalid combinations", () => {
+    failsWith(
+      () => assert.include(undefined, "x"),
+      "the given combination of arguments (undefined and string) is invalid for this assertion. " +
+        "You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+    )
+    failsWith(
+      () => assert.include({ a: 1 }, 1),
+      "the given combination of arguments (object and number) is invalid for this assertion. " +
+        "You can use an array, a map, an object, a set, a string, or a weakset instead of a number"
+    )
+  })
+
+  it("include and notInclude match NaN in sets and maps", () => {
+    const set = new Set([NaN])
+    const map = new Map([["k", NaN]])
+    assert.include(set, NaN)
+    assert.include(map, NaN)
+    failsWith(() => assert.notInclude(set, NaN), "expected Set{ NaN } to not include NaN")
+    failsWith(() => assert.notInclude(map, NaN), "expected Map{ 'k' => NaN } to not include NaN")
   })
 
   it("notInclude", () => {

@@ -108,7 +108,11 @@ export const assert: {
   readonly notDeepStrictEqual: <A>(actual: A, expected: A, message?: string) => void
   readonly isTrue: (self: unknown, message?: string) => void
   readonly isFalse: (self: boolean, message?: string) => void
-  readonly include: (actual: string | ReadonlyArray<unknown> | undefined, expected: unknown) => void
+  /**
+   * Object needles match a subset of properties, comparing each value with `===`.
+   * Arrays use `Array.includes`: `NaN` matches itself and holes match `undefined`.
+   */
+  readonly include: (actual: string | object | undefined, expected: unknown, message?: string) => void
   readonly match: (actual: string, regExp: RegExp) => void
   readonly instanceOf: (value: unknown, constructor: abstract new(...args: any) => any, message?: string) => void
   readonly isDefined: <A>(a: A | undefined) => void
@@ -122,6 +126,8 @@ export const assert: {
   readonly isNull: (value: unknown, message?: string) => asserts value is null
   readonly isNotNull: <A>(value: A, message?: string) => asserts value is Exclude<A, null>
   readonly isArray: (value: unknown, message?: string) => void
+  /** Accepts primitive and boxed strings. */
+  readonly isString: (value: unknown, message?: string) => void
   readonly lengthOf: (
     value: { readonly length: number } | { readonly size: number },
     length: number,
@@ -146,7 +152,7 @@ export const assert: {
   notDeepStrictEqual: utils.notDeepStrictEqual,
   isTrue: utils.assertTrue,
   isFalse: utils.assertFalse,
-  include: utils.assertInclude,
+  include: chai.include,
   match: utils.assertMatch,
   instanceOf: utils.assertInstanceOf,
   isDefined: utils.assertDefined,
@@ -160,6 +166,7 @@ export const assert: {
   isNull: chai.isNull,
   isNotNull: chai.isNotNull,
   isArray: chai.isArray,
+  isString: chai.isString,
   lengthOf: chai.lengthOf,
   isEmpty: chai.isEmpty,
   isNotEmpty: chai.isNotEmpty,

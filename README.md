@@ -34,10 +34,12 @@ What differs from upstream:
 - `layer(…, { buildPerTest: true })` builds the layer once per test, as
   `@effect/vitest` 4.0.7+ does
   ([upstream #7](https://github.com/voila-voila-dev/effect-bun-test/pull/7))
-- `assert` has the chai methods Effect suites commonly use (`isNull`,
-  `lengthOf`, `deepInclude`, `sameMembers`, …)
+- `assert` has the chai methods Effect suites commonly use (`isString`,
+  `isNull`, `lengthOf`, `deepInclude`, `sameMembers`, …). `assert.include`
+  supports object subsets and reports failures with chai-style messages
   ([upstream #8](https://github.com/voila-voila-dev/effect-bun-test/pull/8));
-  here only so far, `assert.ok` checks truthiness as chai's does
+  `assert.ok` checks truthiness as chai's does
+  ([upstream #21](https://github.com/voila-voila-dev/effect-bun-test/pull/21))
 - here only so far: a test that Bun's own timeout ends has its Effect
   interrupted and its finalizers run before the next test
 - here only so far: `beforeAll` and `beforeEach` run a hook that returns an
@@ -126,10 +128,14 @@ bun test
   helpers (`assertSome`, `assertSuccess`, `assertExitFailure`, …)
 - `assert` — a chai-flavoured assertion covering what Effect suites use from
   Vitest's re-exported `assert`: callable as `assert(value, message)` like
-  chai's, plus chai's `isNull`, `lengthOf`, `deepInclude`, `sameMembers`,
-  `isAbove`, … with chai's failure messages. Unlike chai, its deep comparisons
-  check prototypes: a class instance and a plain object with the same fields
-  are not deeply equal
+  chai's, plus chai's `isString`, `isNull`, `lengthOf`, `deepInclude`,
+  `sameMembers`, `isAbove`, … with chai's failure messages. `assert.include`
+  checks an object subset using `===` for each value. Substring checks
+  require primitive strings on both sides. For arrays it keeps
+  `Array.includes`: `NaN` matches itself and holes match `undefined`.
+  `notInclude` follows chai's `indexOf` behavior, so both assertions pass
+  in those two cases. Deep comparisons check prototypes: a class instance
+  and a plain object with the same fields are not deeply equal
 
 ### Timeouts actually interrupt fibers
 
