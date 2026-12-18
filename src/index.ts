@@ -183,8 +183,7 @@ export const assert: {
 })
 
 /**
- * A stand-in for Vitest's `TestContext`. Bun's test runner doesn't pass a
- * context object to the test function, so the test wrapper synthesises one.
+ * A stand-in for Vitest's `TestContext`, supplied by the test wrapper.
  *
  * The `signal` aborts when the wrapper-managed timeout fires, interrupting the
  * test's Effect fiber so its finalizers run — something Bun's own timeout
@@ -474,8 +473,7 @@ export namespace BunTest {
 }
 
 /**
- * `bun:test`'s `expect` does not currently expose `addEqualityTesters`, so
- * this is a no-op kept for API parity with `@effect/vitest`. Compare values
+ * Leaves equality unchanged, as in `@effect/vitest` 4.2.0 and 4.2.1. Compare values
  * that implement the `Equal` trait with `Equal.equals` (or the helpers in
  * `@magoz/effect-bun-test/utils`) instead.
  *

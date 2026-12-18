@@ -460,10 +460,8 @@ const TestEnv = Layer.mergeAll(TestConsole.layer, TestClock.layer())
 
 /** @internal */
 export const addEqualityTesters = () => {
-  // No-op: `bun:test`'s `expect` does not currently expose
-  // `addEqualityTesters`. Use `Equal.equals` directly (or the helpers in
-  // `@magoz/effect-bun-test/utils`) to compare values that implement the
-  // `Equal` trait.
+  // @effect/vitest 4.2.0 and 4.2.1 register an empty list. Registering an
+  // Equal tester here would change the result of toEqual on Bun 1.5.
 }
 
 // ----------------------------------------------------------------------------

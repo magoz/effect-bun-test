@@ -8,59 +8,16 @@ The API mirrors [`@effect/vitest`](https://www.npmjs.com/package/@effect/vitest)
 suites move between the two runners without rewrites — while keeping Bun's test
 runner speed and zero extra runner dependency.
 
-## A maintained fork
-
-This is a maintained fork of
-[voila-voila-dev/effect-bun-test](https://github.com/voila-voila-dev/effect-bun-test)
-(`@voila.dev/effect-bun-test`) by Emilien Bidet, who did the port of
-`@effect/vitest` to `bun:test` this package builds on. Credit for the design
-and most of the code is theirs, the Effect team's for the parts ported from
-`@effect/vitest`, and Vitest's for its `each` typing (see [LICENSE](./LICENSE)).
-
-We keep it so the suites we run on Bun get fixes when they need them. Every fix
-made here is offered upstream too, as its own pull request (those marked "here
-only so far" are still to be sent), and this fork follows upstream where
-upstream moves.
-
-What differs from upstream:
-
-- `assert` is callable, `assert(value, message)`, as chai's is
-  ([upstream #5](https://github.com/voila-voila-dev/effect-bun-test/pull/5))
-- plain `it.each` spreads array cases into the test's arguments
-  ([upstream #6](https://github.com/voila-voila-dev/effect-bun-test/pull/6)),
-  and, here only so far, exactly as Vitest's `test.each` does: spread only
-  when every case is an array, else each case passed whole, and no test
-  context
-- `layer(…, { buildPerTest: true })` builds the layer once per test, as
-  `@effect/vitest` 4.0.7+ does
-  ([upstream #7](https://github.com/voila-voila-dev/effect-bun-test/pull/7))
-- `assert` has the chai methods Effect suites commonly use (`isString`,
-  `isNull`, `lengthOf`, `deepInclude`, `sameMembers`, …). `assert.include`
-  supports object subsets and reports failures with chai-style messages
-  ([upstream #8](https://github.com/voila-voila-dev/effect-bun-test/pull/8));
-  `assert.ok` checks truthiness as chai's does
-  ([upstream #21](https://github.com/voila-voila-dev/effect-bun-test/pull/21))
-- here only so far: a test that Bun's own timeout ends has its Effect
-  interrupted and its finalizers run before the next test
-- here only so far: `beforeAll` and `beforeEach` run a hook that returns an
-  Effect, in a scope closed after the suite or the test, and run a cleanup
-  function a hook returns (differences from `@effect/vitest` below)
-- here only so far: a test that its own timeout interrupted fails with "Test
-  timed out after Nms" (not "All fibers interrupted without error"), standing
-  in for Vitest's own timeout error since the wrapper owns the timeout; and, as
-  in `@effect/vitest` 4.2, its failures and its finalizers' defects are still
-  logged, `it.prop` refuses a callback that returns an Effect (use
-  `it.effect.prop`), and `it.for` passes each case whole with the test context
-- here only so far: it targets Effect 4.2 (upstream targets 4.0)
-- it is not published to npm: pin a commit as a git dependency (below)
+Magoz maintains this package independently. Report bugs and request features
+at [magoz/effect-bun-test](https://github.com/magoz/effect-bun-test/issues).
 
 ## Installation
 
-Pin a commit of this repository (Bun runs the TypeScript sources directly, so
-there is no build step):
+Tested on Bun 1.4.5 and 1.5.0. In a project using `effect@^4.2.0`, install
+the test helpers and Bun types:
 
 ```sh
-bun add -d "github:magoz/effect-bun-test#<commit>" effect
+bun add -d @magoz/effect-bun-test @types/bun
 ```
 
 The package's entry points are TypeScript files that import with `.ts`
@@ -111,15 +68,16 @@ bun test
 - `it.effect` — runs the test under `TestClock` + `TestConsole`, in a `Scope`
 - `it.live` — same, against the live services
 - `it.effect.skip / .only / .skipIf / .runIf / .fails / .each / .prop`
-- `it.each` (cases spread as Vitest's `test.each`) and `it.for` (each case
-  whole, then the test context, as Vitest's `test.for`)
+- `it.each` spreads the arguments only when every case is an array.
+  `it.for` passes each case whole, then the test context.
 - `layer(myLayer)(...)` — share a memoized `Layer` across tests, with nested
   `it.layer` and automatic release; `excludeTestServices` supported,
   `concurrent` runs a named block's tests concurrently (`describe.concurrent`),
   and `buildPerTest` builds the layer once per test instead of once per block
 - `it.prop` / `it.effect.prop` / `it.live.prop` — property testing via
   `effect/Arbitrary`, accepting `Schema` or `Arbitrary` inputs; pass
-  `{ arbitrary: { runs, seed, … } }` as the options to tune the check
+  `{ arbitrary: { runs, seed, … } }` as the options to tune the check.
+  Use `it.effect.prop` or `it.live.prop` for callbacks that return an Effect.
 - `flakyTest` — retry an Effect test for up to a timeout
 - `beforeAll` / `beforeEach` — also run a hook that returns an Effect, in a
   scope closed after the suite or the test; a returned cleanup function runs
@@ -161,11 +119,11 @@ it.effect("cleans up on timeout", () =>
   { timeout: 100 })
 ```
 
-## Differences from `@effect/vitest`
+## Compatibility with `@effect/vitest`
 
-- **`addEqualityTesters`** is a no-op — `bun:test`'s `expect` does not expose
-  `addEqualityTesters`. Compare `Equal` values with `Equal.equals` or the
-  `/utils` helpers.
+- **`addEqualityTesters`** leaves equality unchanged, matching `@effect/vitest`
+  4.2.0 and 4.2.1. Compare `Equal` values with `Equal.equals` or the `/utils`
+  helpers.
 - **Concurrent tests** — Bun allows no `onTestFinished` in a concurrent test,
   so a concurrent test that Bun's own timeout ends leaves its Effect running;
   give such tests their own timeout.
@@ -185,18 +143,19 @@ it.effect("cleans up on timeout", () =>
   a `beforeEach` hook's scope closes after the suite, not after the test. A
   hook's Effect that outlives the hook's timeout is interrupted when its scope
   closes, not when the timeout fires.
-- **`TestContext`** — Bun doesn't pass a context object to test functions, so
-  the wrapper synthesises one (`signal`, `onTestFinished`, `onTestFailed`).
+- **`TestContext`** — the wrapper supplies its own context (`signal`,
+  `onTestFinished`, `onTestFailed`).
 
 ## Versioning
 
-There are no releases: consumers pin a commit. `version` in `package.json`
-follows upstream's scheme, `<effect major>.<effect minor>.<patch>`, naming the
-Effect line the sources are tested against: `4.2.x` peers on `effect@^4.2.0`
-and is tested against the exact `effect` its devDependency pins, which a test
-checks.
+The first two version numbers identify the Effect line we test against.
+For example, `@magoz/effect-bun-test@4.2.x` requires `effect@^4.2.0`.
+The patch number tracks releases of these helpers.
 
-## License
+## Credits and license
 
-MIT. See [LICENSE](./LICENSE): voila's copyright, ours, Effectful's for the
-code ported from `@effect/vitest`, and Vitest's for the `each` typing.
+This project began as a fork of Emilien Bidet's
+[voila-voila-dev/effect-bun-test](https://github.com/voila-voila-dev/effect-bun-test).
+Emilien and contributors designed and wrote the original Bun port. It builds on
+the Effect team's `@effect/vitest` and uses Vitest's `each` typing.
+See [LICENSE](./LICENSE) for the MIT notices.
