@@ -1,6 +1,5 @@
 name: Check
 
-# Verify the sources and the npm package on pull requests and main.
 on:
   pull_request:
   push:

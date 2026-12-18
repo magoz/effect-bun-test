@@ -13,7 +13,8 @@ at [magoz/effect-bun-test](https://github.com/magoz/effect-bun-test/issues).
 
 ## Installation
 
-In a project using `effect@^4.2.0`, install the test helpers and Bun types:
+Tested on Bun 1.4.5 and 1.5.0. In a project using `effect@^4.2.0`, install
+the test helpers and Bun types:
 
 ```sh
 bun add -d @magoz/effect-bun-test @types/bun
@@ -118,7 +119,7 @@ it.effect("cleans up on timeout", () =>
   { timeout: 100 })
 ```
 
-## Differences from `@effect/vitest`
+## Compatibility with `@effect/vitest`
 
 - **`addEqualityTesters`** leaves equality unchanged, matching `@effect/vitest`
   4.2.0 and 4.2.1. Compare `Equal` values with `Equal.equals` or the `/utils`
