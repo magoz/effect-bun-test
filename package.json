@@ -2,7 +2,7 @@
   "name": "@magoz/effect-bun-test",
   "version": "4.2.0",
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "license": "MIT",
   "description": "Test Effect v4 programs with Bun's native test runner using the @effect/vitest API.",
   "homepage": "https://github.com/magoz/effect-bun-test",
@@ -49,7 +49,7 @@
     }
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "effect": "4.2.1",
     "typescript": "7.0.2"
   }
