@@ -23,3 +23,8 @@ npm install --ignore-scripts --no-audit --no-fund "./$tarball" "effect@$effect" 
 test -s node_modules/@magoz/effect-bun-test/LICENSE
 "$tsc" -p tsconfig.json
 bun test ./test/package.test.ts
+
+# Preserve exactly the file the consumer installed for the separate release job.
+if [[ -n "${2:-}" ]]; then
+  cp "$tarball" "$2"
+fi
