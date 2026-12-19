@@ -152,6 +152,17 @@ The first two version numbers identify the Effect line we test against.
 For example, `@magoz/effect-bun-test@4.2.x` requires `effect@^4.2.0`.
 The patch number tracks releases of these helpers.
 
+## Releasing
+
+Merge the version bump into `main`, then push `v<version>` to
+`magoz/effect-bun-test` at that commit. The Release workflow runs both Bun
+versions and publishes the tested tarball to npm with provenance using GitHub
+Actions trusted publishing. Keep the npm trusted publisher pointed at
+`release.yml`. Reruns skip an identical published version.
+
+Run Release manually on `main` for a dry run. Only a matching stable version
+tag on a commit from `main` can publish.
+
 ## Credits and license
 
 This project began as a fork of Emilien Bidet's

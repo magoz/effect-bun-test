@@ -1,6 +1,7 @@
 name: Check
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -44,4 +45,13 @@ jobs:
         run: bun test
 
       - name: Test the npm tarball with matching Bun types
-        run: bash scripts/check-package.sh "${{ matrix.bun }}"
+        run: bash scripts/check-package.sh "${{ matrix.bun }}" "$RUNNER_TEMP/package.tgz"
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.bun == '' && (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package.tgz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

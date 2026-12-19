@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  publish:
+    needs: check
+    if: >-
+      github.repository == 'magoz/effect-bun-test' &&
+      (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a commit on main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}
+      - name: Verify the tested package and release tag
+        run: |
+          cd "$RUNNER_TEMP"
+          tar -xOf package.tgz package/package.json > manifest.json
+          cmp manifest.json "$GITHUB_WORKSPACE/package.json"
+          test "$(node -p "require('./manifest.json').name")" = '@magoz/effect-bun-test'
+          version=$(node -p "require('./manifest.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$GITHUB_REF" = "refs/tags/v$version"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      # npm publish --dry-run rejects versions that already exist, including main after a release.
+      - name: Preview the tested package on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: npm pack "$RUNNER_TEMP/package.tgz" --dry-run --ignore-scripts
+      - name: Publish with npm trusted publishing
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsS 'https://registry.npmjs.org/@magoz%2feffect-bun-test' > registry.json
+          published=$(jq -er --arg v "$VERSION" '
+            select(.name == "@magoz/effect-bun-test") | .versions | select(type == "object") |
+            if has($v) then .[$v].dist.integrity else "new" end
+          ' registry.json)
+          if [[ "$published" == new ]]; then
+            npm publish ./package.tgz --access public --ignore-scripts --provenance
+          else
+            test "$published" = "sha512-$(openssl dgst -sha512 -binary package.tgz | openssl base64 -A)"
+            echo "Identical $VERSION already published; skipping."
+          fi
