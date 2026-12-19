@@ -6,7 +6,12 @@ consumer=$(mktemp -d)
 trap 'rm -rf "$consumer"' EXIT
 tarball=$(npm pack --silent --ignore-scripts --pack-destination "$consumer")
 effect=$(node -p "require('./package.json').devDependencies.effect")
-types=$(node -p "require('./package.json').devDependencies['@types/bun']")
+types=${1:-$(node -p "require('./package.json').devDependencies['@types/bun']")}
+runtime=$(bun --version)
+if [[ "$runtime" != "$types" ]]; then
+  echo "Expected Bun $types, found $runtime" >&2
+  exit 1
+fi
 tsc="$PWD/node_modules/.bin/tsc"
 cp tsconfig.json "$consumer/"
 mkdir "$consumer/test"
