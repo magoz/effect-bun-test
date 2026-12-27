@@ -261,6 +261,11 @@ describe("assert (chai methods)", () => {
       "expected {} to have deep nested property 'constructor'"
     )
     failsWith(() => assert.deepNestedInclude([{ a: 1 }], { a: 2 }), "expected [ { a: 1 } ] to deep include { a: 2 }")
+    const member = {}
+    failsWith(
+      () => assert.deepNestedInclude(new WeakSet([member]), member),
+      "unable to use .deep.include with WeakSet"
+    )
   })
 
   it("notProperty", () => {

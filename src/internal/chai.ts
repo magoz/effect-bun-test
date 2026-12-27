@@ -244,7 +244,7 @@ const pathKeys = (path: string): ReadonlyArray<string> =>
 // chai never follows these in a path.
 const unreachable = new Set(["constructor", "__proto__", "prototype"])
 
-// Unlike chai, reads a property of an empty string too: chai finds `{ s: "" }`'s `s.length`, but takes it as null.
+// Unlike chai, reads a property of a falsy primitive too (`length` of ""): chai finds it, but takes it as null.
 const nestedPropertyAt = (target: unknown, path: string): Property => {
   const keys = pathKeys(path)
   if (keys.length === 0 || keys.some((key) => unreachable.has(key))) return { exists: false }
@@ -379,7 +379,9 @@ export const deepInclude = (haystack: string | object, needle: unknown, message?
 
 /** @internal */
 export const deepNestedInclude = (haystack: string | object | undefined, needle: unknown, message?: string): void =>
-  assertInclusion(haystack, needle, message, "deepNestedInclude")
+  haystack instanceof WeakSet
+    ? fail("unable to use .deep.include with WeakSet", message)
+    : assertInclusion(haystack, needle, message, "deepNestedInclude")
 
 /** @internal */
 export const notProperty = (value: unknown, property: PropertyKey, message?: string): void => {
