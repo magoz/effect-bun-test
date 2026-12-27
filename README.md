@@ -87,13 +87,14 @@ bun test
 - `assert` — a chai-flavoured assertion covering what Effect suites use from
   Vitest's re-exported `assert`: callable as `assert(value, message)` like
   chai's, plus chai's `isString`, `isNull`, `lengthOf`, `deepInclude`,
-  `sameMembers`, `isAbove`, … with chai's failure messages. `assert.include`
-  checks an object subset using `===` for each value. Substring checks
-  require primitive strings on both sides. For arrays it keeps
-  `Array.includes`: `NaN` matches itself and holes match `undefined`.
-  `notInclude` follows chai's `indexOf` behavior, so both assertions pass
-  in those two cases. Deep comparisons check prototypes: a class instance
-  and a plain object with the same fields are not deeply equal
+  `deepNestedInclude`, `sameMembers`, `isAbove`, … with chai's failure
+  messages. `assert.include` checks an object subset using `===` for each
+  value. Substring checks require primitive strings on both sides. For
+  arrays it keeps `Array.includes`: `NaN` matches itself and holes match
+  `undefined`. `notInclude` follows chai's `indexOf` behavior, so both
+  assertions pass in those two cases. Deep comparisons check prototypes: a
+  class instance and a plain object with the same fields are not deeply
+  equal
 
 ### Timeouts actually interrupt fibers
 
