@@ -74,8 +74,8 @@ bun test
   helpers (`assertSome`, `assertSuccess`, `assertExitFailure`, …)
 - `assert` — a chai-flavoured assertion object covering what Effect suites use
   from Vitest's re-exported `assert`, including chai's `isString`, `isNull`,
-  `lengthOf`, `deepInclude`, `sameMembers`, `isAbove`, … with chai's failure
-  messages. `assert.include` checks an object subset using `===` for each
+  `lengthOf`, `deepInclude`, `deepNestedInclude`, `sameMembers`, `isAbove`, …
+  with chai's failure messages. `assert.include` checks an object subset using `===` for each
   value. Substring checks require primitive strings on both sides.
   For arrays it keeps `Array.includes`: `NaN` matches itself and
   holes match `undefined`. `notInclude` follows chai's `indexOf` behavior,
