@@ -123,6 +123,7 @@ export const assert: {
   readonly equal: <A>(actual: A, expected: A, message?: string) => void
   readonly notStrictEqual: <A>(actual: A, expected: A, message?: string) => void
   readonly deepEqual: <A>(actual: A, expected: A, message?: string) => void
+  readonly notDeepEqual: <A>(actual: A, expected: A, message?: string) => void
   readonly isNull: (value: unknown, message?: string) => asserts value is null
   readonly isNotNull: <A>(value: A, message?: string) => asserts value is Exclude<A, null>
   readonly isArray: (value: unknown, message?: string) => void
@@ -141,6 +142,8 @@ export const assert: {
   readonly isAtMost: (value: number | Date, bound: number | Date, message?: string) => void
   readonly notInclude: (haystack: string | object, needle: unknown, message?: string) => void
   readonly deepInclude: (haystack: string | object, needle: unknown, message?: string) => void
+  /** Like `deepInclude`, but an object needle's keys are paths: `{ "a.b[0]": 1 }`. */
+  readonly deepNestedInclude: (haystack: string | object | undefined, needle: unknown, message?: string) => void
   readonly notProperty: (value: unknown, property: PropertyKey, message?: string) => void
   readonly includeMembers: <A>(superset: ReadonlyArray<A>, subset: ReadonlyArray<A>, message?: string) => void
   readonly sameMembers: <A>(actual: ReadonlyArray<A>, expected: ReadonlyArray<A>, message?: string) => void
@@ -163,6 +166,7 @@ export const assert: {
   equal: chai.equal,
   notStrictEqual: chai.notStrictEqual,
   deepEqual: chai.deepEqual,
+  notDeepEqual: chai.notDeepEqual,
   isNull: chai.isNull,
   isNotNull: chai.isNotNull,
   isArray: chai.isArray,
@@ -176,6 +180,7 @@ export const assert: {
   isAtMost: chai.isAtMost,
   notInclude: chai.notInclude,
   deepInclude: chai.deepInclude,
+  deepNestedInclude: chai.deepNestedInclude,
   notProperty: chai.notProperty,
   includeMembers: chai.includeMembers,
   sameMembers: chai.sameMembers,

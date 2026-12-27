@@ -45,6 +45,12 @@ describe("assert (chai methods)", () => {
     failsWith(() => assert.deepEqual<unknown>(1, "1"), "expected 1 to deeply equal '1'")
   })
 
+  it("notDeepEqual", () => {
+    assert.notDeepEqual({ a: 1 }, { a: 2 })
+    assert.notDeepEqual<unknown>(1, "1")
+    failsWith(() => assert.notDeepEqual({ a: [1] }, { a: [1] }), "expected { a: [ 1 ] } to not deeply equal { a: [ 1 ] }")
+  })
+
   it("isNull", () => {
     assert.isNull(null)
     failsWith(() => assert.isNull(1), "expected 1 to equal null")
@@ -228,6 +234,31 @@ describe("assert (chai methods)", () => {
       () => assert.deepInclude(new Map([["k", { a: 1 }]]), { a: 2 }),
       "expected Map{ 'k' => { a: 1 } } to deep include { a: 2 }"
     )
+  })
+
+  it("deepNestedInclude", () => {
+    assert.deepNestedInclude({ a: { b: [{ c: 1 }, 2] }, d: 3 }, { "a.b[0]": { c: 1 }, d: 3 })
+    assert.deepNestedInclude({ a: ["x", "y"] }, { "a[1]": "y", "a.length": 2 })
+    assert.deepNestedInclude({ s: "" }, { "s.length": 0 })
+    assert.deepNestedInclude([[1], [2]], [2])
+    assert.deepNestedInclude({ "a.b": { "[c]": 1 } }, { "a\\.b.\\[c\\]": 1 })
+    failsWith(
+      () => assert.deepNestedInclude({ a: { b: 1 } }, { "a.b": 2 }),
+      "expected { a: { b: 1 } } to have deep nested property 'a.b' of 2, but got 1"
+    )
+    failsWith(
+      () => assert.deepNestedInclude({ a: { b: 1 } }, { "a.c.d": undefined }),
+      "expected { a: { b: 1 } } to have deep nested property 'a.c.d'"
+    )
+    failsWith(
+      () => assert.deepNestedInclude({ "a.b": 1 }, { "a.b": 1 }),
+      "expected { 'a.b': 1 } to have deep nested property 'a.b'"
+    )
+    failsWith(
+      () => assert.deepNestedInclude({}, { constructor: Object }),
+      "expected {} to have deep nested property 'constructor'"
+    )
+    failsWith(() => assert.deepNestedInclude([{ a: 1 }], { a: 2 }), "expected [ { a: 1 } ] to deep include { a: 2 }")
   })
 
   it("notProperty", () => {
